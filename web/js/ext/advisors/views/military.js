@@ -8,6 +8,7 @@ import { section, tiles, chips, segmented, mapPicker, sourcesHtml } from "../cor
 import { rowsHighlight, extendData } from "../core/data.js";
 import { countyLens, stateLens } from "../core/lenses.js";
 import { frameBox, focusPoint } from "../core/frame.js";
+import { tx } from "../../../i18n/phrases.js";
 
 // Original colours per component (branch hues; reserve = lighter, Guard = gold tones).
 const COMP_COLOR = {
@@ -20,10 +21,10 @@ const COMP_SHORT = {
   air_force_reserve: "AF Res.", marine_reserve: "Marine Res.", army_guard: "Army Guard", air_guard: "Air Guard", other: "Other DoD",
 };
 const COMP_GROUPS = [
-  { id: "active", label: "Active duty", ids: ["army", "navy", "air_force", "marines"] },
-  { id: "reserve", label: "Reserve", ids: ["army_reserve", "navy_reserve", "air_force_reserve", "marine_reserve"] },
-  { id: "guard", label: "National Guard", ids: ["army_guard", "air_guard"] },
-  { id: "other", label: "Other", ids: ["other"] },
+  { id: "active", label: tx("Active duty"), ids: ["army", "navy", "air_force", "marines"] },
+  { id: "reserve", label: tx("Reserve"), ids: ["army_reserve", "navy_reserve", "air_force_reserve", "marine_reserve"] },
+  { id: "guard", label: tx("National Guard"), ids: ["army_guard", "air_guard"] },
+  { id: "other", label: tx("Other"), ids: ["other"] },
 ];
 const TIER_LABEL = { major: "Major", base: "Base", site: "Site" };
 const AREA_CAP = 3000; // km²: circles stop growing here (a few ranges are 10,000 km²+)
@@ -35,7 +36,7 @@ export async function mount(ctx) {
   await extendData(data, ["military"]);
   const mil = app.data.military;
   if (!mil) {
-    el.innerHTML = `<p class="adv-empty pad">military.json is not built, so the General has nothing to report.</p>`;
+    el.innerHTML = `<p class="adv-empty pad">${tx(`military.json is not built, so the General has nothing to report.`)}</p>`;
     return {};
   }
   const { states: stLevel, metros, counties } = data.levels;
@@ -59,46 +60,46 @@ export async function mount(ctx) {
   // --- headline -------------------------------------------------------------------------------------------------
   const P = nat.personnel || {}, S = nat.spending || {};
   el.insertAdjacentHTML("beforeend", tiles([
-    { label: "Active duty", value: count3(P.active?.total), sub: `+ ${count3(P.guard_reserve?.total)} Guard & Reserve`, color: "#a9c3d6" },
-    { label: "Defense spending", value: money(S.total), sub: `${pct(S.pct_gdp)} of GDP · ${esc(vint.spending || "")}` },
-    { label: "Veterans", value: count3(nat.veterans), sub: "civilians 18+ (ACS)" },
-  ]) + `<p class="adv-callout">No headcount is published for individual bases, so the map sizes them by the land inside their boundary. Troop numbers below are by state.</p>`);
+    { label: tx("Active duty"), value: count3(P.active?.total), sub: tx(`+ ${count3(P.guard_reserve?.total)} Guard & Reserve`), color: "#a9c3d6" },
+    { label: tx("Defense spending"), value: money(S.total), sub: tx(`${pct(S.pct_gdp)} of GDP · ${esc(vint.spending || "")}`) },
+    { label: tx("Veterans"), value: count3(nat.veterans), sub: tx("civilians 18+ (ACS)") },
+  ]) + `<p class="adv-callout">${tx(`No headcount is published for individual bases, so the map sizes them by the land inside their boundary. Troop numbers below are by state.`)}</p>`);
 
   // --- map colour -----------------------------------------------------------------------------------------------
   const mapRow = mk("div", "adv-sec adv-mapsec");
   el.appendChild(mapRow);
   const afLens = () => countyLens(data, "armed_forces_pct", {
-    name: "Armed forces residents", emoji: "🎖️", ramp: STEEL_RAMP,
-    description: "Active-duty service members among residents aged 16+, by county, counted where they live (ACS 5-year B23025). Each hex takes the county at its centre.",
+    name: tx("Armed forces residents"), emoji: "🎖️", ramp: STEEL_RAMP,
+    description: tx("Active-duty service members among residents aged 16+, by county, counted where they live (ACS 5-year B23025). Each hex takes the county at its centre."),
   });
   const perResLens = () => stateLens(data, "def-per-resident", (abbr) => mil.states?.[abbr]?.spending?.per_resident ?? null, {
-    name: "Defense $ per resident", emoji: "💵", format: "usd", unit: "$ per resident", ramp: SPEND_RAMP, source: "oldcc_spending",
-    description: `Defense contracts, grants and payroll per resident, by state (${vint.spending || "OLDCC"}). Contracts follow the place of performance.`,
+    name: tx("Defense $ per resident"), emoji: "💵", format: "usd", unit: tx("$ per resident"), ramp: SPEND_RAMP, source: "oldcc_spending",
+    description: tx(`Defense contracts, grants and payroll per resident, by state (${vint.spending || "OLDCC"}). Contracts follow the place of performance.`),
   });
   mapPicker(ctx, mapRow, {
     value: "terrain",
     options: [
-      { value: "terrain", label: "Terrain", lens: () => null },
-      ...(app.lensById?.get("veterans") ? [{ value: "veterans", label: "Veterans", lens: () => "veterans" }] : []),
-      ...(counties ? [{ value: "af", label: "Troops at home", lens: afLens }] : []),
-      { value: "dollars", label: "$ per resident", lens: perResLens },
+      { value: "terrain", label: tx("Terrain"), lens: () => null },
+      ...(app.lensById?.get("veterans") ? [{ value: "veterans", label: tx("Veterans"), lens: () => "veterans" }] : []),
+      ...(counties ? [{ value: "af", label: tx("Troops at home"), lens: afLens }] : []),
+      { value: "dollars", label: tx("$ per resident"), lens: perResLens },
     ],
   });
 
   // --- installations --------------------------------------------------------------------------------------------
   const iBody = section(el, {
-    title: "Installations", kicker: esc(vint.installations || "DoD MIRTA"),
-    note: `Every active DoD site in the lower 48: circle area follows the land inside its boundary (capped at ${int(AREA_CAP)} km²; sites without a boundary are dots). ${esc(mil.rules?.tier || "")}`,
+    title: tx("Installations"), kicker: esc(vint.installations || "DoD MIRTA"),
+    note: tx(`Every active DoD site in the lower 48: circle area follows the land inside its boundary (capped at ${int(AREA_CAP)} km²; sites without a boundary are dots). ${esc(mil.rules?.tier || "")}`),
   });
   const counts = new Map();
   for (const it of insts) counts.set(it.component, (counts.get(it.component) || 0) + 1);
   const compChips = chips(iBody, {
-    label: "Components",
+    label: tx("Components"),
     items: comps.filter((c) => counts.get(c.id)).map((c) => ({ key: c.id, label: c.short, color: c.color, count: counts.get(c.id) })),
     onChange: (on) => { st.comps = on; apply(); },
   });
   const qRow = mk("div", "adv-row");
-  qRow.innerHTML = COMP_GROUPS.map((g) => `<button type="button" class="adv-mini" data-g="${g.id}">${esc(g.label)}</button>`).join("") + `<button type="button" class="adv-mini" data-g="all">All</button>`;
+  qRow.innerHTML = COMP_GROUPS.map((g) => `<button type="button" class="adv-mini" data-g="${g.id}">${esc(g.label)}</button>`).join("") + `<button type="button" class="adv-mini" data-g="all">${tx(`All`)}</button>`;
   iBody.appendChild(qRow);
   qRow.addEventListener("click", (e) => {
     const g = e.target.closest("[data-g]")?.dataset.g;
@@ -110,8 +111,8 @@ export async function mount(ctx) {
   const tRow = mk("div", "adv-row");
   iBody.appendChild(tRow);
   segmented(tRow, {
-    label: "Size", value: st.tier,
-    options: [{ value: "major", label: "Major" }, { value: "big", label: "Major & bases" }, { value: "all", label: "Every site" }],
+    label: tx("Size"), value: st.tier,
+    options: [{ value: "major", label: tx("Major") }, { value: "big", label: tx("Major & bases") }, { value: "all", label: tx("Every site") }],
     onChange: (v) => { st.tier = v; apply(); },
   });
   const stateChip = mk("div", "adv-row adv-filterbar");
@@ -121,14 +122,14 @@ export async function mount(ctx) {
   legend.innerHTML = sizeLegend([100, 1000, AREA_CAP], (v) => 14 * Math.sqrt(v / AREA_CAP), (v) => `${int(v)} km²`, "Circle area = land inside the boundary");
   iBody.appendChild(legend);
   const instTable = createTable(iBody, {
-    caption: "DoD installations", search: "Search installations, states", rank: true, maxHeight: 280,
+    caption: tx("DoD installations"), search: tx("Search installations, states"), rank: true, maxHeight: 280,
     searchText: (r) => `${r.name} ${r.state} ${compById.get(r.component)?.name || ""}`,
     columns: [
-      { key: "name", label: "Installation", align: "l", width: "minmax(0,1.9fr)", value: (r) => r.name, html: (r) => `<i class="dot" style="background:${esc(compById.get(r.component)?.color || "#999")}"></i>${esc(r.name)}${r.joint ? ` <span class="sub">joint</span>` : ""}`, tip: (r) => `${r.name} · ${compById.get(r.component)?.name || r.component}${r.status !== "act" ? ` · ${STATUS[r.status] || r.status}` : ""}` },
-      { key: "component", label: "Service", align: "l", width: "minmax(0,.9fr)", hideBelow: 400, value: (r) => compById.get(r.component)?.short, text: (r) => compById.get(r.component)?.short || r.component },
-      { key: "tier", label: "Tier", align: "l", width: "46px", value: (r) => ({ major: 0, base: 1, site: 2 })[r.tier], text: (r) => TIER_LABEL[r.tier] || r.tier },
-      { key: "state", label: "State", align: "l", width: "40px", value: (r) => r.state, text: (r) => r.state || "–" },
-      { key: "area", label: "Area", width: "minmax(0,.8fr)", value: (r) => r.area_km2, text: (r) => (fin(r.area_km2) ? `${count3(r.area_km2)} km²` : "–"), title: "Land inside the boundary (null: no boundary published)" },
+      { key: "name", label: tx("Installation"), align: "l", width: "minmax(0,1.9fr)", value: (r) => r.name, html: (r) => `<i class="dot" style="background:${esc(compById.get(r.component)?.color || "#999")}"></i>${esc(r.name)}${r.joint ? ` <span class="sub">${tx(`joint`)}</span>` : ""}`, tip: (r) => `${r.name} · ${compById.get(r.component)?.name || r.component}${r.status !== "act" ? ` · ${STATUS[r.status] || r.status}` : ""}` },
+      { key: "component", label: tx("Service"), align: "l", width: "minmax(0,.9fr)", hideBelow: 400, value: (r) => compById.get(r.component)?.short, text: (r) => compById.get(r.component)?.short || r.component },
+      { key: "tier", label: tx("Tier"), align: "l", width: "46px", value: (r) => ({ major: 0, base: 1, site: 2 })[r.tier], text: (r) => TIER_LABEL[r.tier] || r.tier },
+      { key: "state", label: tx("State"), align: "l", width: "40px", value: (r) => r.state, text: (r) => r.state || "–" },
+      { key: "area", label: tx("Area"), width: "minmax(0,.8fr)", value: (r) => r.area_km2, text: (r) => (fin(r.area_km2) ? `${count3(r.area_km2)} km²` : "–"), title: tx("Land inside the boundary (null: no boundary published)") },
     ],
     rows: [], sort: { key: "area", dir: "desc" },
     onHover: (r) => {
@@ -147,15 +148,15 @@ export async function mount(ctx) {
 
   // --- by state -------------------------------------------------------------------------------------------------
   const sBody = section(el, {
-    title: "Troops and dollars by state",
-    note: `Personnel by duty state (${esc(vint.personnel || "DMDC")}); spending by place of performance (${esc(vint.spending || "OLDCC")}). Click a state to see its detail and filter the bases to it.`,
+    title: tx("Troops and dollars by state"),
+    note: tx(`Personnel by duty state (${esc(vint.personnel || "DMDC")}); spending by place of performance (${esc(vint.spending || "OLDCC")}). Click a state to see its detail and filter the bases to it.`),
   });
   const sCtl = mk("div", "adv-row");
   sBody.appendChild(sCtl);
   let metric = "troops", showAll = false;
   segmented(sCtl, {
-    label: "Measure", value: metric,
-    options: [{ value: "troops", label: "Troops" }, { value: "dollars", label: "Dollars" }, { value: "perres", label: "Per resident" }, { value: "gdp", label: "% of GDP" }],
+    label: tx("Measure"), value: metric,
+    options: [{ value: "troops", label: tx("Troops") }, { value: "dollars", label: tx("Dollars") }, { value: "perres", label: tx("Per resident") }, { value: "gdp", label: tx("% of GDP") }],
     onChange: (v) => { metric = v; drawStates(); },
   });
   const allBtn = mk("button", "adv-mini");
@@ -171,17 +172,17 @@ export async function mount(ctx) {
   let stacks = null;
   const METRICS = {
     troops: {
-      keys: [{ key: "active", label: "Active duty", color: "#6f91ad" }, { key: "guard", label: "Guard & Reserve", color: "#d6b04a" }, { key: "civ", label: "DoD civilians", color: "#9a9aa8" }],
+      keys: [{ key: "active", label: tx("Active duty"), color: "#6f91ad" }, { key: "guard", label: tx("Guard & Reserve"), color: "#d6b04a" }, { key: "civ", label: tx("DoD civilians"), color: "#9a9aa8" }],
       parts: (s) => ({ active: s.personnel?.active?.total, guard: s.personnel?.guard_reserve?.total, civ: s.personnel?.civilian?.total }),
       total: (s) => s.personnel?.total, fmt: count3,
     },
     dollars: {
-      keys: [{ key: "contracts", label: "Contracts", color: "#d9a457" }, { key: "payroll", label: "Payroll", color: "#6f91ad" }, { key: "grants", label: "Grants", color: "#8fcbb8" }],
+      keys: [{ key: "contracts", label: tx("Contracts"), color: "#d9a457" }, { key: "payroll", label: tx("Payroll"), color: "#6f91ad" }, { key: "grants", label: tx("Grants"), color: "#8fcbb8" }],
       parts: (s) => ({ contracts: s.spending?.contracts, payroll: s.spending?.payroll, grants: s.spending?.grants }),
       total: (s) => s.spending?.total, fmt: money,
     },
-    perres: { keys: [{ key: "v", label: "$ per resident", color: "#d9a457" }], parts: (s) => ({ v: s.spending?.per_resident }), total: (s) => s.spending?.per_resident, fmt: dollars },
-    gdp: { keys: [{ key: "v", label: "Share of state GDP", color: "#c46a4f" }], parts: (s) => ({ v: s.spending?.pct_gdp }), total: (s) => s.spending?.pct_gdp, fmt: (v) => pct(v) },
+    perres: { keys: [{ key: "v", label: tx("$ per resident"), color: "#d9a457" }], parts: (s) => ({ v: s.spending?.per_resident }), total: (s) => s.spending?.per_resident, fmt: dollars },
+    gdp: { keys: [{ key: "v", label: tx("Share of state GDP"), color: "#c46a4f" }], parts: (s) => ({ v: s.spending?.pct_gdp }), total: (s) => s.spending?.pct_gdp, fmt: (v) => pct(v) },
   };
   const milStates = Object.entries(mil.states || {}).filter(([, s]) => s);
   function drawStates() {
@@ -194,7 +195,7 @@ export async function mount(ctx) {
     allBtn.textContent = showAll ? "Top 15" : `All ${rows.length}`;
     sHost.innerHTML = "";
     stacks = stackedBars(sHost, {
-      rows: shown, keys: M.keys, fmt: (v) => M.fmt(v), ariaLabel: "Defense by state",
+      rows: shown, keys: M.keys, fmt: (v) => M.fmt(v), ariaLabel: tx("Defense by state"),
       onHover: (x) => {
         if (!x) return link.hover(null);
         const i = stateIdx(x.row.key);
@@ -210,21 +211,21 @@ export async function mount(ctx) {
     const abbr = st.state;
     const s = abbr ? mil.states?.[abbr] : null;
     if (!abbr) { detail.innerHTML = ""; return; }
-    if (!s) { detail.innerHTML = `<p class="adv-empty">No defense figures for ${esc(stateName(abbr))}.</p>`; return; }
+    if (!s) { detail.innerHTML = `<p class="adv-empty">${tx(`No defense figures for ${esc(stateName(abbr))}.`)}</p>`; return; }
     const p = s.personnel, sp = s.spending;
     const branch = p ? [["Army", p.active?.army], ["Navy", p.active?.navy], ["Marine Corps", p.active?.marines], ["Air Force", p.active?.air_force], ["Space Force", p.active?.space_force], ["Coast Guard", p.active?.coast_guard]] : [];
     const nInst = insts.filter((it) => it.state === abbr).length;
     detail.innerHTML = `<div class="adv-card-detail">
       <h4 class="adv-h4">${esc(stateName(abbr))}</h4>
       ${tiles([
-        { label: "Active duty", value: p ? int(p.active?.total) : "–", sub: p ? `${int(p.guard_reserve?.total)} Guard & Reserve` : "no DMDC figure" },
-        { label: "Defense $", value: sp ? money(sp.total) : "–", sub: sp ? `${pct(sp.pct_gdp)} of GDP · ${dollars(sp.per_resident)}/resident` : "no OLDCC figure" },
-        { label: "Installations", value: int(nInst), sub: "MIRTA sites filed here" },
+        { label: tx("Active duty"), value: p ? int(p.active?.total) : "–", sub: p ? `${int(p.guard_reserve?.total)} Guard & Reserve` : "no DMDC figure" },
+        { label: tx("Defense $"), value: sp ? money(sp.total) : "–", sub: sp ? `${pct(sp.pct_gdp)} of GDP · ${dollars(sp.per_resident)}/resident` : "no OLDCC figure" },
+        { label: tx("Installations"), value: int(nInst), sub: tx("MIRTA sites filed here") },
       ])}
-      ${p ? `<p class="adv-note"><b>Active duty by service:</b> ${branch.filter(([, v]) => fin(v) && v > 0).map(([k, v]) => `${esc(k)} ${int(v)}`).join(" · ")}. DoD civilians: ${int(p.civilian?.total)}.</p>` : ""}
-      ${sp ? `<p class="adv-note"><b>Where the money goes:</b> contracts ${money(sp.contracts)}, payroll ${money(sp.payroll)}, grants ${money(sp.grants)}.</p>` : ""}
-      ${sp?.top_vendors?.length ? `<p class="adv-note"><b>Top contractors:</b> ${sp.top_vendors.map((v) => `${esc(v.name)} ${money(v.contracts)}`).join(" · ")}</p>` : ""}
-      ${sp?.top_counties?.length ? `<h4 class="adv-h4">Contract dollars by county</h4><div class="adv-chiplist">${sp.top_counties.map((c, i) => `<button type="button" class="adv-mini" data-county="${i}"${c.county ? "" : " disabled title=\"Not a county on the map (old Connecticut counties, Alaska, Hawaii)\""}>${esc(c.name)} <b>${money(c.contracts)}</b></button>`).join("")}</div>` : ""}
+      ${p ? `<p class="adv-note"><b>${tx(`Active duty by service:`)}</b> ${tx(`${branch.filter(([, v]) => fin(v) && v > 0).map(([k, v]) => `${esc(k)} ${int(v)}`).join(" · ")}. DoD civilians: ${int(p.civilian?.total)}.`)}</p>` : ""}
+      ${sp ? `<p class="adv-note"><b>${tx(`Where the money goes:`)}</b> ${tx(`contracts ${money(sp.contracts)}, payroll ${money(sp.payroll)}, grants ${money(sp.grants)}.`)}</p>` : ""}
+      ${sp?.top_vendors?.length ? `<p class="adv-note"><b>${tx(`Top contractors:`)}</b> ${sp.top_vendors.map((v) => `${esc(v.name)} ${money(v.contracts)}`).join(" · ")}</p>` : ""}
+      ${sp?.top_counties?.length ? `<h4 class="adv-h4">${tx(`Contract dollars by county`)}</h4><div class="adv-chiplist">${sp.top_counties.map((c, i) => `<button type="button" class="adv-mini" data-county="${i}"${c.county ? "" : " disabled title=\"Not a county on the map (old Connecticut counties, Alaska, Hawaii)\""}>${esc(c.name)} <b>${money(c.contracts)}</b></button>`).join("")}</div>` : ""}
     </div>`;
     detail.querySelectorAll("[data-county]").forEach((b) => {
       const c = sp.top_counties[+b.dataset.county];
@@ -238,34 +239,34 @@ export async function mount(ctx) {
 
   // --- garrisons ------------------------------------------------------------------------------------------------
   const gBody = section(el, {
-    title: "Garrison cities",
+    title: tx("Garrison cities"),
     note: `${esc(mil.rules?.encampment || mil.rule || "")}`,
   });
   const garrisons = Object.entries(mil.cities || {}).map(([id, c]) => ({ ...c, key: id, row: metros.byKey.get(id) })).filter((g) => g.row);
   const gTable = createTable(gBody, {
-    caption: "Garrison cities", rank: true, maxHeight: 250, search: "Search metros",
+    caption: tx("Garrison cities"), rank: true, maxHeight: 250, search: tx("Search metros"),
     searchText: (g) => g.row.name,
     columns: [
-      { key: "name", label: "Metro", align: "l", width: "minmax(0,1.8fr)", value: (g) => g.row.name, html: (g) => `${esc(g.row.name)} <span class="sub">${esc(g.row.sub)}</span>`, tip: (g) => `${g.row.name}: ${(g.installations || []).map((id) => instByKey.get(id)?.name || id).join(", ")}` },
-      { key: "tier", label: "Tier", align: "l", width: "minmax(0,.8fr)", value: (g) => (g.tier === "fortress" ? 0 : 1), text: (g) => `${g.tier === "fortress" ? "Fortress" : "Garrison"}${g.naval ? " ⚓" : ""}` },
-      { key: "af", label: "In uniform", value: (g) => g.armed_forces, text: (g) => count3(g.armed_forces), title: "Armed-forces residents 16+ (ACS 5-year, where they live)" },
-      { key: "share", label: "Share", value: (g) => g.share, text: (g) => pct(g.share), title: "Share of residents 16+ on active duty", bar: { max: Math.max(...garrisons.map((g) => g.share || 0), 0.01), color: "rgba(135,150,171,.35)" } },
+      { key: "name", label: tx("Metro"), align: "l", width: "minmax(0,1.8fr)", value: (g) => g.row.name, html: (g) => `${esc(g.row.name)} <span class="sub">${esc(g.row.sub)}</span>`, tip: (g) => `${g.row.name}: ${(g.installations || []).map((id) => instByKey.get(id)?.name || id).join(", ")}` },
+      { key: "tier", label: tx("Tier"), align: "l", width: "minmax(0,.8fr)", value: (g) => (g.tier === "fortress" ? 0 : 1), text: (g) => `${g.tier === "fortress" ? "Fortress" : "Garrison"}${g.naval ? " ⚓" : ""}` },
+      { key: "af", label: tx("In uniform"), value: (g) => g.armed_forces, text: (g) => count3(g.armed_forces), title: tx("Armed-forces residents 16+ (ACS 5-year, where they live)") },
+      { key: "share", label: tx("Share"), value: (g) => g.share, text: (g) => pct(g.share), title: tx("Share of residents 16+ on active duty"), bar: { max: Math.max(...garrisons.map((g) => g.share || 0), 0.01), color: "rgba(135,150,171,.35)" } },
     ],
     rows: garrisons, sort: { key: "share", dir: "desc" },
     onHover: (g) => link.hover(g ? rowsHighlight(metros, [g.row]) : null),
     onClick: (g) => metros.focus(g.row),
   });
-  gBody.insertAdjacentHTML("beforeend", `<p class="adv-note">⚓ naval: the metro's qualifying Navy and Marine Corps installations outweigh its Army and Air Force ones (a major installation counts 4, a base 1). A big metro qualifies on headcount only when at least 2,000 residents and 0.3% of its residents 16+ serve: read the share column.</p>`);
+  gBody.insertAdjacentHTML("beforeend", `<p class="adv-note">${tx(`⚓ naval: the metro's qualifying Navy and Marine Corps installations outweigh its Army and Air Force ones (a major installation counts 4, a base 1). A big metro qualifies on headcount only when at least 2,000 residents and 0.3% of its residents 16+ serve: read the share column.`)}</p>`);
 
   // --- ranges ---------------------------------------------------------------------------------------------------
-  const rBody = section(el, { title: "Ranges and restricted ground", note: esc(mil.rules?.ranges || "") });
+  const rBody = section(el, { title: tx("Ranges and restricted ground"), note: esc(mil.rules?.ranges || "") });
   const ranges = (mil.ranges || []).map((r) => ({ ...r, key: r.id }));
   const rTable = createTable(rBody, {
-    caption: "Largest military ranges", rank: true, maxHeight: 240,
+    caption: tx("Largest military ranges"), rank: true, maxHeight: 240,
     columns: [
-      { key: "name", label: "Range", align: "l", width: "minmax(0,2fr)", value: (r) => r.name, html: (r) => `<i class="dot" style="background:${esc(compById.get(r.component)?.color || "#999")}"></i>${esc(r.name)}` },
-      { key: "state", label: "State", align: "l", width: "40px", value: (r) => r.state, text: (r) => r.state || "–" },
-      { key: "area", label: "Area", width: "minmax(0,.9fr)", value: (r) => r.area_km2, text: (r) => `${count3(r.area_km2)} km²`, bar: { max: Math.max(...ranges.map((r) => r.area_km2 || 0), 1), color: "rgba(194,74,62,.3)" } },
+      { key: "name", label: tx("Range"), align: "l", width: "minmax(0,2fr)", value: (r) => r.name, html: (r) => `<i class="dot" style="background:${esc(compById.get(r.component)?.color || "#999")}"></i>${esc(r.name)}` },
+      { key: "state", label: tx("State"), align: "l", width: "40px", value: (r) => r.state, text: (r) => r.state || "–" },
+      { key: "area", label: tx("Area"), width: "minmax(0,.9fr)", value: (r) => r.area_km2, text: (r) => `${count3(r.area_km2)} km²`, bar: { max: Math.max(...ranges.map((r) => r.area_km2 || 0), 1), color: "rgba(194,74,62,.3)" } },
     ],
     rows: ranges, sort: { key: "area", dir: "desc" },
     onHover: (r) => link.hover(r ? { cells: new Set(r.cells || []), dimOthers: true, color: "#f09a7f", label: r.name } : null),
@@ -274,31 +275,31 @@ export async function mount(ctx) {
 
   // --- veterans -------------------------------------------------------------------------------------------------
   const vBody = section(el, {
-    title: "Veterans and troops at home",
-    note: `Civilian veterans 18+ and active-duty residents 16+, counted where they live (${esc(vint.acs || data.countyVintage)}). State and metro shares are summed counts ÷ summed bases of their counties.`,
+    title: tx("Veterans and troops at home"),
+    note: tx(`Civilian veterans 18+ and active-duty residents 16+, counted where they live (${esc(vint.acs || data.countyVintage)}). State and metro shares are summed counts ÷ summed bases of their counties.`),
   });
   let vLevel = "states";
   const vCtl = mk("div", "adv-row");
   vBody.appendChild(vCtl);
   segmented(vCtl, {
-    label: "Places", value: vLevel,
-    options: [{ value: "states", label: "States" }, { value: "metros", label: "Metros" }, ...(counties ? [{ value: "counties", label: "Counties" }] : [])],
+    label: tx("Places"), value: vLevel,
+    options: [{ value: "states", label: tx("States") }, { value: "metros", label: tx("Metros") }, ...(counties ? [{ value: "counties", label: tx("Counties") }] : [])],
     onChange: (v) => { vLevel = v; vTable.setRows(vRows()); },
   });
   const vRows = () => data.levels[vLevel].rows.filter((r) => fin(r.v.veterans_pct) && (vLevel !== "counties" || (r.v.population || 0) >= 10000));
   const vTable = createTable(vBody, {
-    caption: "Veterans and armed forces", rank: true, maxHeight: 260, search: "Search places",
+    caption: tx("Veterans and armed forces"), rank: true, maxHeight: 260, search: tx("Search places"),
     columns: [
-      { key: "name", label: "Place", align: "l", width: "minmax(0,1.7fr)", value: (r) => r.name, html: (r) => `${esc(r.name)}${r.level !== "states" && r.sub ? ` <span class="sub">${esc(r.sub)}</span>` : ""}` },
-      { key: "veterans", label: "Veterans", value: (r) => r.v.veterans, text: (r) => count3(r.v.veterans) },
-      { key: "veterans_pct", label: "Share", value: (r) => r.v.veterans_pct, text: (r) => pct(r.v.veterans_pct), bar: { max: 0.2, color: "rgba(135,150,171,.35)" }, title: "Veterans among civilians 18+" },
-      { key: "armed_forces_pct", label: "In uniform", value: (r) => r.v.armed_forces_pct, text: (r) => pct(r.v.armed_forces_pct), title: "Active duty among residents 16+" },
+      { key: "name", label: tx("Place"), align: "l", width: "minmax(0,1.7fr)", value: (r) => r.name, html: (r) => `${esc(r.name)}${r.level !== "states" && r.sub ? ` <span class="sub">${esc(r.sub)}</span>` : ""}` },
+      { key: "veterans", label: tx("Veterans"), value: (r) => r.v.veterans, text: (r) => count3(r.v.veterans) },
+      { key: "veterans_pct", label: tx("Share"), value: (r) => r.v.veterans_pct, text: (r) => pct(r.v.veterans_pct), bar: { max: 0.2, color: "rgba(135,150,171,.35)" }, title: tx("Veterans among civilians 18+") },
+      { key: "armed_forces_pct", label: tx("In uniform"), value: (r) => r.v.armed_forces_pct, text: (r) => pct(r.v.armed_forces_pct), title: tx("Active duty among residents 16+") },
     ],
     rows: vRows(), sort: { key: "veterans_pct", dir: "desc" },
     onHover: (r) => link.hover(r ? rowsHighlight(data.levels[vLevel], [r]) : null),
     onClick: (r) => data.levels[vLevel].focus(r),
   });
-  vBody.insertAdjacentHTML("beforeend", `<p class="adv-note">Counties of 10,000+ people only (small-county estimates are noisy).</p>`);
+  vBody.insertAdjacentHTML("beforeend", `<p class="adv-note">${tx(`Counties of 10,000+ people only (small-county estimates are noisy).`)}</p>`);
 
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, mil.sources || ["mirta", "dmdc_personnel", "oldcc_spending", "acs_5yr"], [
     esc(mil.caveats || ""),
@@ -344,7 +345,7 @@ export async function mount(ctx) {
     const i = st.state ? stateIdx(st.state) : null;
     link.base(i != null ? { states: new Set([i]), dimOthers: true } : null);
     stateChip.innerHTML = st.state
-      ? `<span class="adv-fchip">State: <b>${esc(stateName(st.state))}</b> · ${int(vis.length)} sites<button type="button" data-clear-state aria-label="Clear the state filter">✕</button></span>`
+      ? `<span class="adv-fchip">${tx(`State:`)} <b>${esc(stateName(st.state))}</b> ${tx(`· ${int(vis.length)} sites`)}<button type="button" data-clear-state aria-label="${tx(`Clear the state filter`)}">✕</button></span>`
       : "";
   }
   drawStates();

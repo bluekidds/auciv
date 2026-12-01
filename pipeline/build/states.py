@@ -1,13 +1,13 @@
-"""States: the same economic profile as a city (ACS 1-year + BEA GDP), ranks, and a label anchor.
+"""States and territories: the same economic profile as a city (2021 Census + GSP), ranks, and a label anchor.
 
 Also land-cover shares over the state's hexes and the MW of the power plants mapped in resources.json
 (only the sites above each type's threshold, so not the state's total capacity).
 
-Ranks are among the lower 48 + DC (1 = largest). The label anchor is the state's
+Ranks are among the 8 states and territories (1 = largest). The label anchor is the state's
 "pole of inaccessibility" on the hex map (the hex farthest from the border, by hex
 steps, or one nearly as deep that fits a bigger name), turned along the state's long axis
 when that helps, and sized to fit the run of the state's own hexes through the anchor.
-`size` assumes ~0.6 em per character; for very small states (RI, DE) the 14 km minimum
+`size` assumes ~0.6 em per character; for very small territories (the ACT) the 14 km minimum
 can exceed the state, so the frontend should still clamp or hide those labels.
 """
 
@@ -20,10 +20,11 @@ from collections import deque
 from ..core.hexgrid import HexGrid
 from ..core.paths import WEB_DATA
 from ..core.store import load_interim, write_web
-from .growth import Growth
-from .yields import YIELDS, economy, gdp_profile
+from .au import Gold, optional, optional_payload
+from .cities import growth_of
+from .yields import YIELDS, economy
 
-REQUIRES = ["_world", "census_boundaries", "acs_1yr", "bea_gdp", "pep_population", "resources.json"]
+REQUIRES = ["_world", "abs_asgs", "abs_census", "resources.json"]
 PRODUCES = ["states.json"]
 
 MIN_LABEL_KM, MAX_LABEL_KM = 14.0, 110.0  # suggested font height range, map km
@@ -153,30 +154,34 @@ def energy_by_state() -> dict[str, dict] | None:
 
 def build() -> None:
     world = load_interim("_world")
-    acs_all = load_interim("acs_1yr")
-    acs = acs_all["geos"]
-    growth = Growth(load_interim("pep_population"), acs_all["year"])  # Census estimates, see growth.py
-    bea = load_interim("bea_gdp")
+    census = load_interim("abs_census")
+    gsp_p = optional_payload("abs_gsp")
+    gold = Gold(census, gsp_p["data"] if gsp_p else None)
+    erp = optional("abs_erp")
     grid = HexGrid(**world["grid"])
     owner = world["owner"]
-    names = {s["fips"]: s for s in load_interim("census_boundaries")["states"]}
+    names = {s["fips"]: s for s in load_interim("abs_asgs")["states"]}
 
     energy = energy_by_state()
     if energy is None:
         print("    resources.json not built yet: energy left null")
     states = []
     for i, fips in enumerate(world["states"]):
-        meta = names.get(fips, {"abbr": None, "name": fips})
-        rec = acs.get("0400000US" + fips, {})
-        econ = economy(rec, gdp_profile(bea["states"].get(fips), bea["year"]))
+        meta = names[fips]
+        rec = census["STE"].get(fips, {})
+        econ = economy(rec, gold.state(fips), gold.year)
+        g, series = growth_of(erp, "STE", fips, erp["end_year"] if erp else None)
         states.append(
             {
                 "fips": fips,
                 "abbr": meta["abbr"],
                 "name": meta["name"],
+                "name_zh": meta.get("name_zh"),
                 **econ,
-                "growth": growth.state(fips),
-                "growth_years": growth.years,
+                "growth": g,
+                "growth_years": [erp["base_year"], erp["end_year"]] if erp else None,
+                "pop_series": series,
+                "area_km2": meta.get("area_km2"),
                 "ranks": {},
                 "label": label_anchor(grid, owner, i, meta["name"]),
                 "land": land_shares(world, i),
@@ -191,6 +196,4 @@ def build() -> None:
         for s in states:
             s["ranks"].setdefault(key, None)
     write_web("states.json", states)
-    no_label = [s["abbr"] for s in states if not s["label"]]
-    print(f"    {len(states)} states" + (f"; no hexes (no label anchor): {', '.join(no_label)}" if no_label else ""))
-
+    print(f"    {len(states)} states and territories")

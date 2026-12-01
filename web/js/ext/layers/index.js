@@ -9,15 +9,18 @@
 import { createModel } from "./model.js";
 import { makeLayers } from "./layers.js";
 import { tips } from "./tips.js";
+import { t } from "../../i18n.js";
 
 const TOGGLES = [
-  { id: "roads", label: "Roads", icon: "t-road", def: true, title: "Interstates and major highways (Natural Earth, as map art)", layers: ["roads"] },
-  { id: "rail", label: "Railroads", icon: "t-rail", def: true, title: "Main and secondary rail lines (Natural Earth, as map art)", layers: ["rail"] },
-  { id: "hubs", label: "Ports & airports", icon: "d-harbor", def: true, title: "USACE principal ports by tonnage, FAA primary and cargo airports", layers: ["hubs"] },
-  { id: "military", label: "Military", icon: "m-army", def: true, title: "DoD installations as forts, the largest ranges as restricted ground", layers: ["forts", "restricted", "plates"] },
-  { id: "wonders", label: "Wonders", icon: "w-landmark", def: true, title: "Most-visited parks, top research universities and curated landmarks", layers: ["wonders", "protected", "plates"] },
-  { id: "trade", label: "Trade routes", icon: "t-trade", def: false, title: "The 40 largest freight flows between states (FAF5 estimates)", layers: ["trade"] },
+  { id: "roads", label: "layer.roads", icon: "t-road", def: true, title: "layer.roads.tip", layers: ["roads"] },
+  { id: "rail", label: "layer.rail", icon: "t-rail", def: true, title: "layer.rail.tip", layers: ["rail"] },
+  { id: "hubs", label: "layer.hubs", icon: "d-harbor", def: true, title: "layer.hubs.tip", layers: ["hubs"] },
+  { id: "military", label: "layer.military", icon: "m-army", def: true, title: "layer.military.tip", layers: ["forts", "restricted", "plates"] },
+  { id: "wonders", label: "layer.wonders", icon: "w-landmark", def: true, title: "layer.wonders.tip", layers: ["wonders", "protected", "plates"] },
+  { id: "trade", label: "layer.trade", icon: "t-trade", def: false, title: "layer.trade.tip", layers: ["trade"] },
 ];
+
+const tt = (k) => t(k);
 
 export function install(app) {
   const model = createModel(app.w);
@@ -27,7 +30,7 @@ export function install(app) {
 
   for (const t of TOGGLES) {
     app.ui.addMapToggle({
-      id: t.id, label: t.label, icon: t.icon, title: t.title, default: t.def,
+      id: t.id, label: tt(t.label), icon: t.icon, title: tt(t.title), default: t.def,
       get: () => on[t.id],
       set: (v) => {
         on[t.id] = !!v;

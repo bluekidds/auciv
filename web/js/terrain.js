@@ -11,30 +11,30 @@ export const V1_TERRAIN = [
 
 export const DEFAULT_TABLES = {
   water: [
-    { id: 0, name: "Land" },
-    { id: 1, name: "Ocean", color: "#1b4266", rule: "Water deeper than ~200 m, away from land." },
-    { id: 2, name: "Coast", color: "#2d6d97", rule: "Water next to land or shallower than 200 m." },
-    { id: 3, name: "Lake", color: "#3a80b0", rule: "Hex centre inside a Natural Earth lake." },
+    { id: 0, name: "Land", name_zh: "陸地" },
+    { id: 1, name: "Ocean", name_zh: "海洋", color: "#1b4266", rule: "Water deeper than ~200 m, away from land.", rule_zh: "水深超過約 200 公尺且遠離陸地。" },
+    { id: 2, name: "Coast", name_zh: "海岸", color: "#2d6d97", rule: "Water next to land or shallower than 200 m.", rule_zh: "鄰近陸地或水深不到 200 公尺的水域。" },
+    { id: 3, name: "Lake", name_zh: "湖泊", color: "#3a80b0", rule: "Hex centre inside a Natural Earth lake.", rule_zh: "六角格中心位於 Natural Earth 湖泊內。" },
   ],
   relief: [
-    { id: 0, name: "Flat", rule: "Gentle terrain." },
-    { id: 1, name: "Hills", rule: "Rough terrain inside the hex." },
-    { id: 2, name: "Mountains", rule: "Very rough or high terrain." },
-    { id: 3, name: "Peaks", rule: "Alpine heights." },
+    { id: 0, name: "Flat", name_zh: "平地", rule: "Gentle terrain.", rule_zh: "地勢平緩。" },
+    { id: 1, name: "Hills", name_zh: "丘陵", rule: "Rough terrain inside the hex.", rule_zh: "六角格內地形起伏。" },
+    { id: 2, name: "Mountains", name_zh: "山地", rule: "Very rough or high terrain.", rule_zh: "地形非常崎嶇或高聳。" },
+    { id: 3, name: "Peaks", name_zh: "高峰", rule: "Alpine heights.", rule_zh: "高山地帶。" },
   ],
   cover: [
-    { id: 0, key: "none", name: "Unknown" },
-    { id: 1, key: "forest_deciduous", name: "Deciduous forest", color: "#4f7a35" },
-    { id: 2, key: "forest_evergreen", name: "Evergreen forest", color: "#2f5f3a" },
-    { id: 3, key: "forest_mixed", name: "Mixed forest", color: "#436d36" },
-    { id: 4, key: "scrub", name: "Scrub & desert", color: "#b8a26a" },
-    { id: 5, key: "grassland", name: "Grassland", color: "#9fb35a" },
-    { id: 6, key: "pasture", name: "Pasture & hay", color: "#a8b862" },
-    { id: 7, key: "cropland", name: "Cropland", color: "#c2b65c" },
-    { id: 8, key: "wetland", name: "Wetland", color: "#4f7f68" },
-    { id: 9, key: "urban", name: "Urban", color: "#8c8780" },
-    { id: 10, key: "barren", name: "Barren", color: "#b9ab94" },
-    { id: 11, key: "ice", name: "Ice & snow", color: "#e8eef2" },
+    { id: 0, key: "none", name: "Unknown", name_zh: "未知" },
+    { id: 1, key: "forest_deciduous", name: "Deciduous forest", name_zh: "落葉林", color: "#4f7a35" },
+    { id: 2, key: "forest_evergreen", name: "Evergreen forest", name_zh: "常綠林", color: "#2f5f3a" },
+    { id: 3, key: "forest_mixed", name: "Mixed forest", name_zh: "混合林", color: "#436d36" },
+    { id: 4, key: "scrub", name: "Scrub & desert", name_zh: "灌叢與沙漠", color: "#b8a26a" },
+    { id: 5, key: "grassland", name: "Grassland", name_zh: "草原", color: "#9fb35a" },
+    { id: 6, key: "pasture", name: "Pasture & hay", name_zh: "牧場與乾草地", color: "#a8b862" },
+    { id: 7, key: "cropland", name: "Cropland", name_zh: "耕地", color: "#c2b65c" },
+    { id: 8, key: "wetland", name: "Wetland", name_zh: "濕地", color: "#4f7f68" },
+    { id: 9, key: "urban", name: "Urban", name_zh: "城市", color: "#8c8780" },
+    { id: 10, key: "barren", name: "Barren", name_zh: "裸地", color: "#b9ab94" },
+    { id: 11, key: "ice", name: "Ice & snow", name_zh: "冰雪", color: "#e8eef2" },
   ],
 };
 
@@ -49,7 +49,13 @@ export function resolveTables(tables) {
   const out = {};
   for (const key of ["water", "relief", "cover"]) {
     const byId = new Map(DEFAULT_TABLES[key].map((t) => [t.id, { ...t }]));
-    for (const t of tables?.[key] || []) byId.set(t.id, { ...(byId.get(t.id) || {}), ...t });
+    for (const t of tables?.[key] || []) {
+      const base = { ...(byId.get(t.id) || {}) };
+      // A file that renames an entry without supplying a Chinese name must not inherit the default's.
+      if (t.name && t.name !== base.name && !t.name_zh) delete base.name_zh;
+      if (t.rule && t.rule !== base.rule && !t.rule_zh) delete base.rule_zh;
+      byId.set(t.id, { ...base, ...t });
+    }
     out[key] = [...byId.values()].sort((a, b) => a.id - b.id);
   }
   return out;

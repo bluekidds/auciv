@@ -1,7 +1,7 @@
 """Small, dependency-free geometry helpers.
 
-Everything on the map lives in "map km": an Albers equal-area projection of the
-contiguous US, shifted so the top-left of the map is (0, 0) and y points *down*
+Everything on the map lives in "map km": an Albers equal-area projection of
+Australia (EPSG:3577 parameters), shifted so the top-left of the map is (0, 0) and y points *down*
 (like screen coordinates). Both the hex grid and the browser use this space.
 """
 
@@ -18,9 +18,10 @@ R_EARTH_KM = 6371.0088
 
 
 class Albers:
-    """Albers equal-area conic, standard USGS parameters for the lower 48."""
+    """Albers equal-area conic on a sphere. Defaults: the Australian Albers parameters (EPSG:3577: standard
+    parallels 18°S and 36°S, central meridian 132°E). Works for either hemisphere (n < 0 in the south)."""
 
-    def __init__(self, lat1=29.5, lat2=45.5, lat0=37.5, lon0=-96.0):
+    def __init__(self, lat1=-18.0, lat2=-36.0, lat0=0.0, lon0=132.0):
         p1, p2, p0 = map(math.radians, (lat1, lat2, lat0))
         self.lon0 = math.radians(lon0)
         self.n = (math.sin(p1) + math.sin(p2)) / 2
@@ -35,8 +36,9 @@ class Albers:
     def inverse(self, x: float, y: float) -> tuple[float, float]:
         """Albers km → (lon, lat)."""
         dy = self.rho0 - y
-        rho = math.hypot(x, dy)
-        theta = math.atan2(x, dy)
+        sgn = 1.0 if self.n > 0 else -1.0
+        rho = sgn * math.hypot(x, dy)
+        theta = math.atan2(sgn * x, sgn * dy)
         s = (self.c - (rho * self.n / R_EARTH_KM) ** 2) / (2 * self.n)
         return math.degrees(self.lon0 + theta / self.n), math.degrees(math.asin(max(-1.0, min(1.0, s))))
 

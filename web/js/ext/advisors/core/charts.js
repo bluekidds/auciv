@@ -9,6 +9,7 @@
 //   rampLegend / swatchLegend / sizeLegend → HTML strings
 // Every chart calls opts.onHover(item | null) and opts.onClick(item) and returns {setHot(key), el, ...}.
 import { esc, fin, clamp, scale, ticks, logTicks, rampColor } from "./util.js";
+import { tx } from "../../../i18n/phrases.js";
 
 /** Delegated hover / focus / click on [data-key] children. */
 function wire(root, find, { onHover, onClick }) {
@@ -67,7 +68,7 @@ export function barList(host, opts) {
       <span class="lb">${esc(r.label)}${r.sub ? ` <span class="sub">${esc(r.sub)}</span>` : ""}</span>
       <span class="vl${r.tone ? " " + r.tone : ""}">${esc(r.text ?? "")}</span>
       <span class="tr"><i class="${neg ? "neg" : ""}${r.tone ? " " + r.tone : ""}" style="${style};${color}"></i></span></button>`;
-  }).join("") : `<p class="adv-empty">No data.</p>`;
+  }).join("") : `<p class="adv-empty">${tx(`No data.`)}</p>`;
   host.appendChild(root);
   const byKey = new Map(rows.map((r) => [String(r.key), r]));
   wire(root, (t) => byKey.get(t.dataset.key), opts);
@@ -105,7 +106,7 @@ export function stackedBars(host, opts) {
     return `<button type="button" role="listitem" class="adv-srow" data-key="${esc(r.key)}" aria-label="${esc(`${r.label}: ${r.text ?? ""}`)}">
       <span class="lb">${esc(r.label)}${r.sub ? ` <span class="sub">${esc(r.sub)}</span>` : ""}</span>
       <span class="st">${segs}</span><span class="vl">${esc(r.text ?? "")}</span></button>`;
-  }).join("") || `<p class="adv-empty">No data.</p>`;
+  }).join("") || `<p class="adv-empty">${tx(`No data.`)}</p>`;
   host.appendChild(root);
   const byKey = new Map(rows.map((r) => [String(r.key), r]));
   let lastPart = null;
@@ -132,7 +133,7 @@ export function shareBar(host, opts) {
   const tot = parts.reduce((a, p) => a + p.value, 0) || 1;
   const root = document.createElement("div");
   root.className = "adv-share";
-  root.innerHTML = `<div class="adv-share-bar" role="img" aria-label="${esc(parts.map((p) => `${p.label} ${((p.value / tot) * 100).toFixed(0)}%`).join(", "))}">
+  root.innerHTML = `<div class="adv-share-bar" role="img" aria-label="${tx(`${esc(parts.map((p) => `${p.label} ${((p.value / tot) * 100).toFixed(0)}%`).join(", "))}`)}">
     ${parts.map((p) => `<i data-key="${esc(p.key)}" style="width:${((p.value / tot) * 100).toFixed(3)}%;background:${esc(p.color)}" title="${esc(`${p.label}: ${p.text ?? ""} (${((p.value / tot) * 100).toFixed(1)}%)`)}"></i>`).join("")}
   </div>
   ${opts.legend === false ? "" : `<div class="adv-swatches" role="list">${parts.map((p) => `<button type="button" role="listitem" class="adv-sw${p.key === opts.selected ? " sel" : ""}" data-key="${esc(p.key)}">
@@ -170,7 +171,7 @@ export function donut(host, opts) {
   }).join("");
   const root = document.createElement("div");
   root.className = "adv-donut";
-  root.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${esc(opts.ariaLabel || parts.map((p) => `${p.label} ${((p.value / tot) * 100).toFixed(0)}%`).join(", "))}">
+  root.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${tx(`${esc(opts.ariaLabel || parts.map((p) => `${p.label} ${((p.value / tot) * 100).toFixed(0)}%`).join(", "))}`)}">
     ${segs}
     ${opts.center ? `<text x="${R}" y="${R - 2}" text-anchor="middle" class="big">${esc(opts.center.big || "")}</text><text x="${R}" y="${R + 14}" text-anchor="middle" class="small">${esc(opts.center.small || "")}</text>` : ""}
   </svg>`;
@@ -197,7 +198,7 @@ export function histogram(host, opts) {
   const root = document.createElement("div");
   root.className = "adv-hist";
   host.appendChild(root);
-  if (!vals.length) { root.innerHTML = `<p class="adv-empty">No data.</p>`; return { el: root, setHot() {} }; }
+  if (!vals.length) { root.innerHTML = `<p class="adv-empty">${tx(`No data.`)}</p>`; return { el: root, setHot() {} }; }
   let [d0, d1] = opts.domain || [Math.min(...vals.map((d) => d.v)), Math.max(...vals.map((d) => d.v))];
   if (!(d1 > d0)) d1 = d0 + 1;
   const nb = opts.bins || 28;

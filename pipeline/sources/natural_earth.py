@@ -4,7 +4,7 @@ from ..core.source import Source, SourceInfo
 # Pinned to a release tag so the content (and sha256) cannot change under the same URL.
 TAG = "v5.1.2"
 BASE = f"https://raw.githubusercontent.com/nvkelso/natural-earth-vector/{TAG}/geojson"
-BBOX = (-132.0, 20.0, -60.0, 56.0)  # lon/lat window around the lower 48 and the map margin
+BBOX = (108.0, -47.0, 158.0, -5.0)  # lon/lat window around Australia and the map margin
 
 
 class NaturalEarth(Source):
@@ -14,9 +14,9 @@ class NaturalEarth(Source):
         publisher="Natural Earth",
         homepage="https://www.naturalearthdata.com/",
         license="Public domain",
-        description="Neighbouring countries (Canada, Mexico, Cuba, the Bahamas; shown fogged), large lakes and major rivers. "
+        description="Neighbouring countries (Indonesia, Papua New Guinea, Timor-Leste; shown fogged), large lakes and major rivers. "
         f"Files are pinned to the natural-earth-vector release {TAG}.",
-        used_for=["Foreign land (Canada, Mexico, Caribbean)", "Lakes", "Rivers"],
+        used_for=["Foreign land (Indonesia, Papua New Guinea, Timor-Leste)", "Lakes", "Rivers"],
     )
 
     FILES = ["ne_50m_admin_0_countries", "ne_50m_lakes", "ne_50m_rivers_lake_centerlines"]
@@ -32,11 +32,11 @@ class NaturalEarth(Source):
         return load_geojson(self.raw_dir / self._path(name))
 
     def process(self):
-        # Every non-US country with land in the window (Canada, Mexico, Cuba, the Bahamas, Bermuda...),
+        # Every non-US country with land in the window (Indonesia, Papua New Guinea, Timor-Leste...),
         # keeping only its rings there, so foreign coasts inside the map are land rather than sea.
         countries = []
         for f in self._features("ne_50m_admin_0_countries"):
-            if f["properties"].get("ADM0_A3") == "USA":
+            if f["properties"].get("ADM0_A3") == "AUS":
                 continue
             rings = [r for r in geojson_rings(f["geometry"]) if bbox_intersects(r, BBOX)]
             if rings:
@@ -93,14 +93,14 @@ class NaturalEarthRoads(Source):
         roads, rail, types = [], [], {}
         for f in load_geojson(self.raw_dir / self._path("ne_10m_roads")):
             p = f["properties"]
-            if p.get("sov_a3") != "USA" or p.get("featurecla") == "Ferry":
-                continue
-            types[p.get("type")] = types.get(p.get("type"), 0) + 1
+            if p.get("featurecla") == "Ferry":
+                continue  # NE's sov_a3 is empty for Australia: the bbox keeps the lines, the builder clips to land
             if p.get("type") == "Ferry Route":
                 continue
             lines = [ln for ln in geojson_lines(f["geometry"]) if bbox_intersects(ln, BBOX)]
             if not lines:
                 continue
+            types[p.get("type")] = types.get(p.get("type"), 0) + 1
             roads.append({
                 "level": p.get("level") or None,          # Interstate | Federal | State | None
                 "type": p.get("type") or None,            # Major Highway, Secondary Highway, Beltway, ...
@@ -116,10 +116,52 @@ class NaturalEarthRoads(Source):
             if lines:
                 rail.append({"scalerank": p.get("scalerank"), "category": p.get("category"),
                              "lines": [[(round(x, 4), round(y, 4)) for x, y in ln] for ln in lines]})
-        print(f"    {len(roads)} US road features ({types}), {len(rail)} rail features in the map window")
+        print(f"    {len(roads)} AU road features ({types}), {len(rail)} rail features in the map window")
         return {
             "vintage": f"Natural Earth {TAG} (1:10m)",
             "_files": [self._path(n) for n in self.FILES],
             "roads": roads,
             "rail": rail,
         }
+
+
+class NaturalEarthPorts(Source):
+    """Natural Earth 1:10m ports and airports (point layers), kept inside the Australian window."""
+
+    info = SourceInfo(
+        id="natural_earth_ports",
+        title="Natural Earth 1:10m ports and airports",
+        publisher="Natural Earth",
+        homepage="https://www.naturalearthdata.com/",
+        license="Public domain",
+        description="Commercial ports and major airports as points. Natural Earth lists about 50 ports and 18 airports "
+        f"here and carries no tonnage or traffic. Files are pinned to the natural-earth-vector release {TAG}.",
+        used_for=["Port and airport sites on the map"],
+    )
+
+    FILES = ["ne_10m_ports", "ne_10m_airports"]
+
+    def _path(self, name):
+        return f"{TAG}/{name}.geojson"
+
+    def fetch(self, force=False):
+        for name in self.FILES:
+            self.download(f"{BASE}/{name}.geojson", self._path(name), force=force)
+
+    def process(self):
+        out = {}
+        for name in self.FILES:
+            rows = []
+            for f in load_geojson(self.raw_dir / self._path(name)):
+                g = f.get("geometry") or {}
+                if g.get("type") != "Point":
+                    continue
+                lon, lat = g["coordinates"][:2]
+                if not (BBOX[0] <= lon <= BBOX[2] and BBOX[1] <= lat <= BBOX[3]):
+                    continue
+                p = f["properties"]
+                rows.append({"name": p.get("name"), "scalerank": p.get("scalerank"), "iata": p.get("iata_code"),
+                             "type": p.get("type") or p.get("featurecla"), "lon": round(lon, 5), "lat": round(lat, 5)})
+            out[name.replace("ne_10m_", "")] = rows
+        print(f"    {len(out['ports'])} ports, {len(out['airports'])} airports in the map window")
+        return {"vintage": f"Natural Earth {TAG} (1:10m)", "_files": [self._path(n) for n in self.FILES], **out}

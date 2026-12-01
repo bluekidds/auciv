@@ -6,8 +6,8 @@
   --panel: rgba(16, 25, 35, 0.98);
   --panel-2: rgba(28, 41, 56, 0.98);
   --line: rgba(201, 164, 92, 0.55);
-  --serif: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  --sans: -apple-system, "Segoe UI", system-ui, sans-serif;
+  --serif: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Noto Serif TC", "PingFang TC", "Microsoft JhengHei", serif;
+  --sans: -apple-system, "Segoe UI", system-ui, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   --topbar-h: 40px;
 }
 
@@ -547,3 +547,8 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
   .yr-total > b { font-size: 30px; }
   .yr-row { padding: 7px 8px; }
 }
+
+/* language switch (EN / 中) */
+.btn-lang { min-width: 34px; font-weight: 600; letter-spacing: .02em; }
+/* Chinese text needs less tracking than the spaced Latin small-caps look */
+html[lang="zh-Hant"] .brand, html[lang="zh-Hant"] .yr-head h2, html[lang="zh-Hant"] .yr-tabs button, html[lang="zh-Hant"] .sp-title { letter-spacing: .06em; }

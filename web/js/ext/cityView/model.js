@@ -1,5 +1,11 @@
 // City View data model: everything the city screen and its map layer show, derived from cities.json,
 // nation.json, lenses.json, world.json and resources.json. Pure functions over app.data / app.w (no DOM).
+import { t, dataName } from "../../i18n.js";
+import { tOr } from "../../i18n/dom.js";
+import { industryName } from "../../format.js";
+
+export const indShort = (key) => tOr(`ind.${key}`, INDUSTRY[key]?.short || key);
+export const landLabel = (g) => tOr(`land.${g.key}`, g.label);
 
 // Industry → short label, district colour (the medallion behind its icon) and icon id (icons.js i-<key>).
 export const INDUSTRY = {
@@ -38,7 +44,7 @@ export const LAND = [
 const sum = (o) => Object.values(o || {}).reduce((a, v) => a + (Number.isFinite(v) ? v : 0), 0);
 const HEX_AREA = (R) => (3 * Math.sqrt(3) / 2) * R * R; // km² of one hex
 
-/** Industries by jobs (ACS C24030, where residents work) with location quotients vs the nation. */
+/** Industries by jobs (where residents work) with location quotients vs the nation. */
 export function jobIndustries(city, nation) {
   const n = nation.nation;
   const total = city.employed || sum(city.jobs) || 1;
@@ -50,14 +56,14 @@ export function jobIndustries(city, nation) {
       const natShare = (n.jobs?.[key] || 0) / nTotal;
       return {
         key, jobs, share, natShare, lq: natShare > 0 ? share / natShare : null,
-        label: nation.industries?.[key] || key, short: INDUSTRY[key]?.short || key,
+        label: industryName(nation, key), short: indShort(key),
         color: INDUSTRY[key]?.color || "#3a4a5e", icon: industryIcon(key),
       };
     })
     .sort((a, b) => b.jobs - a.jobs);
 }
 
-/** GDP by industry (BEA CAGDP2) with shares and location quotients vs U.S. GDP shares. */
+/** GDP by industry with shares and location quotients vs the national GDP shares. */
 export function gdpIndustries(city, nation) {
   const g = city.gdp_by_industry;
   const ng = nation.nation.gdp_by_industry || {};
@@ -73,19 +79,19 @@ export function gdpIndustries(city, nation) {
       const share = value / total, natShare = (ng[key] || 0) / nTotal;
       return {
         key, value, share, natShare, lq: natShare > 0 ? share / natShare : null, estimated: est.has(key),
-        label: key === "government" ? "Government" : nation.industries?.[key] || key,
-        short: INDUSTRY[key]?.short || key, color: INDUSTRY[key]?.color || "#3a4a5e", icon: industryIcon(key),
+        label: industryName(nation, key, true),
+        short: indShort(key), color: INDUSTRY[key]?.color || "#3a4a5e", icon: industryIcon(key),
       };
     })
     .sort((a, b) => b.value - a.value);
-  // What BEA still withholds after recovery, as its own grey row.
+  // What the source still withholds after recovery, as its own grey row.
   const und = Number.isFinite(city.gdp_undisclosed) ? city.gdp_undisclosed
     : Object.values(g).some((v) => v == null) && Number.isFinite(city.gdp) ? Math.max(0, city.gdp - sum(g)) : 0;
   if (und > 0) {
     const missing = Object.entries(g).filter(([, v]) => v == null).map(([k]) => k);
     rows.push({
       key: "undisclosed", value: und, share: und / total, natShare: 0, lq: null, undisclosed: true, missing,
-      label: "Undisclosed by BEA", short: "Undisclosed", color: "#4a5260", icon: "lock",
+      label: t("cv.undisclosedBy"), short: t("cv.undisclosed"), color: "#4a5260", icon: "lock",
     });
   }
   return rows;
@@ -121,9 +127,9 @@ export function buildModel(app, city) {
     .filter((c) => c != null && c >= 0);
   const mask = new Set(footprint);
 
-  // Resource sites of the metro (resources.json items tagged with this cbsa), biggest first per type.
+  // Resource sites of the urban area (resources.json items tagged with this cbsa), biggest first per type.
   const items = resources?.items || [];
-  const typeById = new Map((resources?.types || []).map((t) => [t.id, t]));
+  const typeById = new Map((resources?.types || []).map((x) => [x.id, x]));
   const sites = [];
   items.forEach((it, index) => {
     if (it.cbsa === city.id) sites.push({ item: it, index, type: typeById.get(it.type) || null });
@@ -179,9 +185,9 @@ export function buildModel(app, city) {
   const peers = (city.peers || []).map((id) => app.cityById.get(id)).filter(Boolean);
   const states = (city.states || []).map((abbr) => {
     const i = w.raw.states.findIndex((s) => s.abbr === abbr);
-    return { abbr, index: i, name: i >= 0 ? (app.data.states?.[i]?.name || w.raw.states[i].name) : abbr };
+    return { abbr, index: i, name: i >= 0 ? (dataName(app.data.states?.[i]) || dataName(w.raw.states[i])) : abbr };
   });
-  const residentsSum = tiles.reduce((a, t) => a + (t.residents || 0), 0);
+  const residentsSum = tiles.reduce((a, x) => a + (x.residents || 0), 0);
 
   return {
     city, N, nation, stateIdx, hexArea: area, stateRGB, states, footprint, mask, tiles, residentsSum,
@@ -230,8 +236,8 @@ export function resourceValue(item, type, compact) {
   if (!Number.isFinite(v)) return "";
   const u = type?.unit || "";
   if (u === "MW") return v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)} GW` : `${Math.round(v)} MW`;
-  if (u === "employees") return `${compact(v)} workers`;
+  if (u === "employees") return t("cv.workers", { n: compact(v) });
   if (/tons/.test(u)) return `${compact(v)} t/yr`;
-  if (/km²/.test(u)) return `${compact(v)} km² play`;
-  return `${compact(v)} ${u}`.trim();
+  if (/km²/.test(u)) return t("cv.kmPlay", { n: compact(v) });
+  return `${compact(v)} ${dataName(type, "unit")}`.trim();
 }
