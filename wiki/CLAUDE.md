@@ -58,7 +58,9 @@ the user states a requirement.
 2. Update or create the affected pages (usually 2-6: a decision, a source page, `overview.md`, `open-questions.md`).
 3. Add any new page to `index.md`.
 4. Append one entry to `log.md`.
-5. Commit with the code change it describes when possible (same PR), message prefix `wiki:` when wiki-only.
+5. Rebuild the in-game reader: `python3 wiki/build_site.py` (writes `web/wiki/pages.json`; `--check` fails on a
+   stale bundle or a broken link). Commit `pages.json` with the pages.
+6. Commit with the code change it describes when possible (same PR), message prefix `wiki:` when wiki-only.
 
 ### Query (when someone asks a question about the project)
 1. Read `index.md` first, then only the pages it points to. Do not re-read the whole repo if the wiki answers it.
@@ -69,6 +71,14 @@ the user states a requirement.
 Check for: contradictions between pages, `updated` dates older than the code they describe, decisions still
 `proposed` that the code has settled, pages missing from `index.md`, orphan pages, broken links, `open-questions`
 that are now answered. Fix them and log `lint`.
+
+## The in-game reader
+
+`web/wiki/` (`index.html`, `wiki.css`, `wiki.js`) is a static, game-styled reader served with the site at
+`/wiki/` and linked from the game. It renders `pages.json`, built from these files by `wiki/build_site.py`.
+`CLAUDE.md`, `AGENTS.md` and `README.md` at the wiki root are not shown. It understands headings, lists, tables,
+code, quotes, links, bold and italics: keep pages to that Markdown subset. Links to wiki pages become in-reader
+routes; links to repo files open on GitHub.
 
 ## Log format
 

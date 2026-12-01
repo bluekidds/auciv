@@ -1,0 +1,314 @@
+{
+"version": 1,
+"pages": [
+{
+"id": "overview.md",
+"section": "start",
+"title": "auciv overview",
+"type": "overview",
+"status": "current",
+"updated": "2026-12-01",
+"sources": [
+"raw/2026-12-01-build-thread-decisions.md",
+"../README.md",
+"../docs/DATA_CONTRACTS.md"
+],
+"body": "# auciv: Australia as a strategy map\n\n**What it is.** A port of Andrej Karpathy's **usaciv** (MIT) to Australia: the real country drawn as a\nturn-based 4X strategy map from public data, with yields, lenses, a City View and Advisors. Unlike the original,\nauciv adds a **playable turn-based settler mode (開拓者)**, an **English / Traditional Chinese** switch and an\noriginal **classical-style score** synthesised in the browser.\n\n**Who and where.** Owner: Blue (`bluekidds`). Repo: https://github.com/bluekidds/auciv. Target site:\nhttps://bluekidds.github.io/auciv/ (GitHub Pages). Original: https://karpathy.ai/usaciv/.\n\n**How it works (inherited).** A standard-library Python pipeline turns publishers' downloads into\n`web/data/*.json` (source → interim → builder → web/data), validated by `pipeline check` against\n`docs/DATA_CONTRACTS.md`. A static, framework-free Canvas 2D site renders it. See\n[pipeline](architecture/pipeline.md) and [front end](architecture/frontend.md).\n\n**What changes for Australia.**\n- Geography: 8 states/territories → states, SA4 → \"counties\", SUA → cities. [decision](decisions/geography-mapping.md)\n- Projection: Australian Albers (EPSG:3577), still 25 km hexes. [decision](decisions/projection-and-grid.md)\n- Data: ABS 2021 Census + ASGS 2021, Geoscience Australia, ETOPO, Natural Earth. [sources](concepts/us-to-au-sources.md)\n- Gold: state GSP, shared down by income (modelled). [decision](decisions/gold-yield-model.md)\n- New: [i18n](decisions/i18n-en-zh-hant.md), [game mode](decisions/settler-game-mode.md),\n  [music](decisions/classical-web-audio-music.md), [deploy](decisions/deploy-github-pages.md).\n\n**Status (2026-12-01).** Baseline usaciv code imported (commit 29d3a2e). Australian pipeline, i18n, game mode and\nmusic are in progress in the build thread. See [open questions](open-questions.md).\n"
+},
+{
+"id": "open-questions.md",
+"section": "start",
+"title": "Open questions",
+"type": "questions",
+"status": "current",
+"updated": "2026-12-01",
+"sources": [
+"raw/2026-12-01-build-thread-decisions.md"
+],
+"body": "# Open questions\n\nMove an item into a decision page once settled, and log it.\n\n1. **Settler game rules:** turn structure, what a turn costs, victory conditions, AI opponents or solo score,\n   save games. Best current answer: solo, found cities on real hexes, score from real yields.\n2. **ANZSIC → yield mapping** for Food / Production / Science / Culture.\n3. **Other Territories (STE 9)**: include, inset or drop?\n4. **Which usaciv features to drop** if no Australian data: military, trade routes, disasters (see\n   [US → AU sources](concepts/us-to-au-sources.md)).\n5. **zh-Hant place names:** source for Chinese names of SA4s and SUAs (hand list, Wikidata, transliteration).\n6. **Language persistence:** URL hash vs localStorage.\n7. **Recorded music:** whether Blue will produce audio with a Google model to replace the synth.\n"
+},
+{
+"id": "index.md",
+"section": "start",
+"title": "auciv wiki index",
+"type": "",
+"status": "",
+"updated": "",
+"sources": [],
+"body": "# auciv wiki index\n\nRead this first. One line per page. Maintained by agents: see [CLAUDE.md](CLAUDE.md) for the rules and\n[log.md](log.md) for history.\n\n## Start here\n- [overview.md](overview.md): what auciv is, what changes from usaciv, current status.\n- [open-questions.md](open-questions.md): undecided items with the best current answer.\n\n## Decisions\n- [geography-mapping](decisions/geography-mapping.md): states = 8 STE, counties = SA4, cities = SUA.\n- [projection-and-grid](decisions/projection-and-grid.md): Australian Albers EPSG:3577, 25 km odd-r hexes.\n- [gold-yield-model](decisions/gold-yield-model.md): Gold = state GSP shared by Census income (modelled ≈).\n- [i18n-en-zh-hant](decisions/i18n-en-zh-hant.md): EN / 繁中 switch via `web/js/i18n.js`, `*_zh` data fields.\n- [settler-game-mode](decisions/settler-game-mode.md): playable turn-based mode in `web/js/ext/game/`.\n- [classical-web-audio-music](decisions/classical-web-audio-music.md): classical score synthesised with Web Audio.\n- [deploy-github-pages](decisions/deploy-github-pages.md): bluekidds.github.io/auciv, URLs to replace.\n- [licensing-and-attribution](decisions/licensing-and-attribution.md): MIT kept, CC BY data credited in the Almanac.\n\n## Architecture\n- [pipeline](architecture/pipeline.md): source → interim → builder → web/data → check; commands; adding a source.\n- [frontend](architecture/frontend.md): Canvas ES modules, extension API, z slots, performance rules.\n\n## Concepts\n- [us-to-au-sources](concepts/us-to-au-sources.md): every usaciv source and its Australian counterpart + status.\n- [yields](concepts/yields.md): Food, Production, Gold, Science, Culture and what real figure each is.\n- [hex-grid](concepts/hex-grid.md): odd-r layout, map km, cell indexing, py ⇄ js sync.\n- [null-not-zero](concepts/null-not-zero.md): data honesty rules (null ≠ 0, rules not opinions, caveats).\n\n## Sources\n- [abs-census-2021](sources/abs-census-2021.md): GCP DataPacks; yields, citizens, lenses.\n- [abs-asgs-2021](sources/abs-asgs-2021.md): STE / SA4 / SUA boundaries via geo.abs.gov.au.\n- [geoscience-australia](sources/geoscience-australia.md): power stations, mines.\n- [etopo](sources/etopo.md): relief and bathymetry via ERDDAP.\n- [natural-earth](sources/natural-earth.md): neighbours, rivers, lakes, roads, rail.\n\n## Raw (immutable)\n- [raw/2026-12-01-build-thread-decisions.md](raw/2026-12-01-build-thread-decisions.md): decisions captured from the build thread.\n- [raw/2026-12-01-karpathy-llm-wiki.md](raw/2026-12-01-karpathy-llm-wiki.md): the LLM-wiki pattern this follows.\n"
+},
+{
+"id": "decisions/classical-web-audio-music.md",
+"section": "decisions",
+"title": "Music: classical style, synthesised with Web Audio",
+"type": "decision",
+"status": "accepted",
+"updated": "2026-12-01",
+"sources": [
+"../raw/2026-12-01-build-thread-decisions.md",
+"../web/dev/trailer/score.js"
+],
+"body": "# Music: classical style, synthesised with Web Audio\n\n**Decision.** Original classical-style chamber music (piano, strings, flute), synthesised live in the browser\nwith the Web Audio API, in `web/js/ext/music/`. Calm andante while exploring, lively allegretto in game mode,\nstately passage on victory; switches with game state. May quote public-domain works (Bach, Mozart, Satie).\n\n**Why.** Blue asked for classical music that fits the game. Blue's suggested tool (Google Antigravity with the\nAI Pro quota) runs on Blue's own computer and is a coding IDE, not a music generator, so it is not usable from the\ncloud. Synthesis is free, licence-free and has precedent: usaciv's trailer score (`web/dev/trailer/score.js`).\n\n**Hook.** Leave a way to swap in recorded audio files later (e.g. if Blue makes them with a Google music model).\n"
+},
+{
+"id": "decisions/deploy-github-pages.md",
+"section": "decisions",
+"title": "Deploy on GitHub Pages",
+"type": "decision",
+"status": "accepted",
+"updated": "2026-12-01",
+"sources": [
+"../raw/2026-12-01-build-thread-decisions.md",
+"../README.md"
+],
+"body": "# Deploy on GitHub Pages\n\n**Decision.** Public repo `bluekidds/auciv`; static site from `web/` served on GitHub Pages at\nhttps://bluekidds.github.io/auciv/.\n\n**Remember (from usaciv README).** Replace the address `karpathy.ai/usaciv` in `web/index.html` (social-card tags),\n`SITE_URL` in `web/js/app/share.js` and `web/dev/trailer/storyboard.js`. Built data in `web/data/` is committed,\nso Pages needs no build step. Raw downloads (`data/raw/`, ~hundreds of MB) are not committed.\n"
+},
+{
+"id": "decisions/geography-mapping.md",
+"section": "decisions",
+"title": "Geography mapping: STE, SA4, SUA",
+"type": "decision",
+"status": "accepted",
+"updated": "2026-12-01",
+"sources": [
+"../raw/2026-12-01-build-thread-decisions.md"
+],
+"body": "# Geography mapping: STE, SA4, SUA\n\n**Decision.** Keep usaciv's three levels and fill them with ABS ASGS 2021 units:\n\n| usaciv level | auciv unit | Count | Id field in data |\n|---|---|---|---|\n| state | State/Territory (STE) | 8 (NSW, VIC, QLD, SA, WA, TAS, NT, ACT) | `fips` = STE code \"1\"..\"8\", `abbr` |\n| county | Statistical Area Level 4 (SA4) | ~107 (2021) | `geoid` = SA4 code |\n| city / metro (CBSA) | Significant Urban Area (SUA) | ~100 (2021) | city id |\n\n**Why.** Field names stay the same so the front end and `docs/DATA_CONTRACTS.md` barely change. SA4 is the\nsmallest ABS region with good labour-market and Census coverage at a size close to a US county cluster; SUA is\nthe closest ABS analogue of a metro area (urban centres of 10,000+).\n\n**Consequences.** \"County\" lenses become SA4 lenses (far fewer polygons than 3,100 US counties, so each is\nbigger). Other Territories (Jervis Bay, Christmas Island, etc.) are **Unverified**: check how the build treats\nSTE 9. UI labels should say region / 區域, not county.\n"
+},
+{
+"id": "decisions/gold-yield-model.md",
+"section": "decisions",
+"title": "Gold yield: state GSP shared by income",
+"type": "decision",
+"status": "accepted",
+"updated": "2026-12-01",
+"sources": [
+"../raw/2026-12-01-build-thread-decisions.md",
+"../pipeline/build/yields.py"
+],
+"body": "# Gold yield: state GSP shared by income\n\n**Decision.** Gold = **Gross State Product** (ABS Australian National Accounts: State Accounts). ABS does not\npublish GDP for SA4s or urban areas, so regions and cities get a share of their state's GSP in proportion to\n2021 Census **total personal income**. This is **modelled** and must be labelled ≈ in the UI and the Almanac.\n\n**Other yields** keep usaciv's meaning (job counts by industry, counted where people live): Food = agriculture,\nforestry and fishing workers, etc., now from Census industry of employment (ANZSIC) instead of ACS C24030. See\n[yields](../concepts/yields.md).\n\n**Why.** Keeps the yield bar comparable across levels without inventing data; the model is simple and stated.\n"
+},
+{
+"id": "decisions/i18n-en-zh-hant.md",
+"section": "decisions",
+"title": "Bilingual UI: English and Traditional Chinese",
+"type": "decision",
+"status": "accepted",
+"updated": "2026-12-01",
+"sources": [
+"../raw/2026-12-01-build-thread-decisions.md"
+],
+"body": "# Bilingual UI: English and Traditional Chinese\n\n**Decision.** Ship English and Traditional Chinese (繁體中文) with a switch. Requested by Blue.\n\n**Design (from the build thread).** `web/js/i18n.js`: `t(key)` for UI strings, `addStrings(lang, dict)` so\nextensions register their own, `dataName(obj)` returns `obj.name_zh` in zh-Hant mode. Data files carry `*_zh`\nfields for place names. **Unverified** until merged: storage of the chosen language (likely URL hash or\nlocalStorage) and the zh-Hant place-name source.\n\n**Rule for all new UI.** No hard-coded user-facing strings: go through `t()`, add both languages.\n"
+},
+{
+"id": "decisions/licensing-and-attribution.md",
+"section": "decisions",
+"title": "Licensing and attribution",
+"type": "decision",
+"status": "accepted",
+"updated": "2026-12-01",
+"sources": [
+"../LICENSE",
+"../README.md"
+],
+"body": "# Licensing and attribution\n\n**Decision.** Keep Karpathy's MIT licence and copyright notice (code only). Credit usaciv in the README and the\nin-app help. Data licences differ: ABS and Geoscience Australia data are mostly **CC BY 4.0**, which requires\nattribution: the Almanac (`sources.json`, generated from each `SourceInfo`) is where that credit lives, so every\nnew source must fill in `publisher` and `license`. Do not copy any commercial game's names, art or music.\n"
+},
+{
+"id": "decisions/projection-and-grid.md",
+"section": "decisions",
+"title": "Projection and hex grid",
+"type": "decision",
+"status": "accepted",
+"updated": "2026-12-01",
+"sources": [
+"../raw/2026-12-01-build-thread-decisions.md",
+"../pipeline/core/geo.py",
+"../pipeline/core/hexgrid.py"
+],
+"body": "# Projection and hex grid\n\n**Decision.** Replace the lower-48 USGS Albers (29.5°/45.5°, lon0 -96°) in `pipeline/core/geo.py` with\n**Australian Albers, EPSG:3577** parameters (standard parallels -18° and -36°, lon0 132°, lat0 0°). Keep the\n**25 km** pointy-top odd-r hex grid (`pipeline/core/hexgrid.py` ⇄ `web/js/hex.js`, must stay in sync).\n\n**Why.** Equal-area keeps hex areas honest (~1,600 km² each), and EPSG:3577 is the standard Australian equal-area\nprojection. Australia (~7.7 M km²) is close to the lower 48 (~8.1 M km²), so 25 km hexes give a similar map size.\n\n**Watch.** Map km keep origin top-left, y down. Tasmania and the Torres Strait must fall inside the grid.\nParameters for EPSG:3577 are from general knowledge: **Unverified** against the committed code until it lands.\n"
+},
+{
+"id": "decisions/settler-game-mode.md",
+"section": "decisions",
+"title": "Turn-based settler game mode",
+"type": "decision",
+"status": "accepted",
+"updated": "2026-12-01",
+"sources": [
+"../raw/2026-12-01-build-thread-decisions.md"
+],
+"body": "# Turn-based settler game mode\n\n**Decision.** Add a playable turn-based mode, \"settler\" (開拓者), so auciv is a game, not only a visualiser\n(usaciv says of itself: \"A visualizer (not a game)\"). Lives in `web/js/ext/game/` as an extension built on the\napp API (`registerMode`, `registerOverlay`, `ui.dock`), so the map code stays untouched.\n\n**Planned shape (build thread, not yet final):** found cities on real hexes, collect yields from real data, take\nturns. Rules, victory conditions and balance are **open**: see [open questions](../open-questions.md).\n"
+},
+{
+"id": "architecture/frontend.md",
+"section": "architecture",
+"title": "Front end and extension API",
+"type": "architecture",
+"status": "current",
+"updated": "2026-12-01",
+"sources": [
+"../../README.md",
+"../../docs/DATA_CONTRACTS.md",
+"../../web/js/"
+],
+"body": "# Front end and extension API\n\nStatic site: plain ES modules + Canvas 2D, **no framework, no npm, no build step**. `web/` can be uploaded anywhere.\n\n**Modules (web/js).** `main.js` app shell (input, state, wiring); `camera.js`; `hex.js` (mirrors\n`pipeline/core/hexgrid.py`); `world.js` (`prepareWorld`, `applyLens`); `render/` map layers, banners,\n`snapshot.js` off-screen renders; `render/art/` all tile art drawn in code; `ui/` DOM panels, lenses, Almanac,\nminimap; `app/` app API (`api.js`), search, share, URL state; `ext/` extensions.\n\n**Extensions** live in `web/js/ext/<name>/index.js` and export `install(app)`; `ext/index.js` loads them\n(usaciv: `cityView`, `advisors`, `layers`; auciv adds `game` and `music`). API on `window.__app`:\n- Data: `app.data.<name>` (core files preloaded), `app.loadData(name)` lazy-loads, emits `\"data\"`.\n- `registerStaticLayer({id, z, draw, visible, sig, hit, tooltip, click, ...})`: cached map art. z slots: 45 terrain\n  improvements, 55 roads/rail, 65 sites, 85 trade routes.\n- `registerOverlay` per-frame drawing; `registerMode` + `ui.dock` for docked screens; `ui.addMapToggle`;\n  `setHighlight` links views to the map.\n- **Performance rule:** nothing animates continuously (idle map draws no frames); each layer under ~3 ms.\n\nFull contract: `docs/DATA_CONTRACTS.md` sections \"Browser module boundaries\" and \"Browser extension API\".\n\n**Dev pages:** `/dev/art.html` art gallery; `/dev/trailer.html` in-browser MP4 trailer maker with a Web Audio\nscore (`web/dev/trailer/score.js`), the template for [music](../decisions/classical-web-audio-music.md).\n"
+},
+{
+"id": "architecture/pipeline.md",
+"section": "architecture",
+"title": "Data pipeline",
+"type": "architecture",
+"status": "current",
+"updated": "2026-12-01",
+"sources": [
+"../../README.md",
+"../../docs/DATA_CONTRACTS.md",
+"../../pipeline/"
+],
+"body": "# Data pipeline\n\nInherited from usaciv; Python **standard library only**, no API keys.\n\n**Flow:** source → interim → builder → `web/data/*.json` → `check`.\n- `pipeline/core/`: cached downloads with a provenance manifest (`fetch.py`, `data/raw/<id>/manifest.json`),\n  the `Source` base class (`source.py`), projection (`geo.py`), hex grid (`hexgrid.py`), atomic JSON IO (`store.py`).\n- `pipeline/sources/<name>.py`: one module per source. A `Source` subclass with `info = SourceInfo(...)` is\n  auto-discovered. `fetch()` calls `self.download(url, filename)`; `process()` returns a dict saved as\n  `data/interim/<id>.json` (may include `vintage` and `_files`).\n- `pipeline/build/*.py`: auto-discovered builders with `REQUIRES`, `PRODUCES`, `build()`; run in dependency\n  order, skipped when up to date. Builder interims start with `_` (e.g. `_world`). Optional `check(web_dir)`\n  adds lines to the report (missing output = NOTE, never WARN/FAIL).\n- `catalog` writes `sources.json` (the Almanac bibliography) from the registry and manifests.\n- `pipeline/check.py`: PASS / NOTE / WARN / FAIL lines; any FAIL exits 1.\n\n**Commands** (`uv run python -m pipeline …`): `list`, `fetch [src]`, `process [src]`, `build [b] [--deps|--force]`,\n`check`, `all [--offline]`, `serve [--port 8765]`, `package`. Tests: `uv run python -m unittest discover -s tests`.\n\n**Adding a source:** module in `pipeline/sources/` → use it from a builder → document any new file shape in\n`docs/DATA_CONTRACTS.md` → fetch, process, build --deps, check. Then ingest it here as a page in `sources/`.\n\n**Australian port:** the 30 US source modules are replaced by Australian ones; see\n[US → AU sources](../concepts/us-to-au-sources.md).\n"
+},
+{
+"id": "concepts/hex-grid.md",
+"section": "concepts",
+"title": "Hex grid and map km",
+"type": "concept",
+"status": "current",
+"updated": "2026-12-01",
+"sources": [
+"../../pipeline/core/hexgrid.py",
+"../../docs/DATA_CONTRACTS.md"
+],
+"body": "# Hex grid and map km\n\n- Pointy-top hexes, **odd-r** offset layout (odd rows shifted right). Centre of (col,row):\n  x = W·(col + 0.5·(row&1)), y = H·row, W = √3·r, H = 1.5·r.\n- 25 km hexes (~1,600 km² each). Coordinates are **map km**: equal-area projection, origin top-left, y down.\n- Per-cell arrays have length `cols*rows`, index `row*cols + col`.\n- `pipeline/core/hexgrid.py` and `web/js/hex.js` must stay identical; `tests/fixtures/hex_cases.json` pins them.\n- Land test in builders: `owner[cell] >= 0`. `WATER = -1`, `FOREIGN = -2` in `world.js`.\n- Projection: see [projection decision](../decisions/projection-and-grid.md).\n"
+},
+{
+"id": "concepts/null-not-zero.md",
+"section": "concepts",
+"title": "Data honesty rules",
+"type": "concept",
+"status": "current",
+"updated": "2026-12-01",
+"sources": [
+"../../docs/DATA_CONTRACTS.md",
+"../../README.md"
+],
+"body": "# Data honesty rules\n\nInherited from usaciv and kept for auciv:\n- **null means no data; never write 0 for unknown.** Suppressed figures are null or marked ≈.\n- **Selections are rules, not opinions:** wonders, forts, trade routes are picked by rules published in the data.\n- **Every lens states its caveat.**\n- **Modelled numbers are labelled** (auciv's Gold below state level is modelled).\n- **Provenance is automatic:** every download is in a manifest; `sources.json` cites only files actually used.\n- ABS perturbs small Census cells (random adjustment), so small-area counts are approximate: say so in lenses.\n"
+},
+{
+"id": "concepts/us-to-au-sources.md",
+"section": "concepts",
+"title": "US → Australian data sources",
+"type": "concept",
+"status": "current",
+"updated": "2026-12-01",
+"sources": [
+"../raw/2026-12-01-build-thread-decisions.md",
+"../../README.md",
+"../../pipeline/sources/"
+],
+"body": "# US → Australian data sources\n\nHow each usaciv source maps to Australia. **Status:** `chosen` = the build thread has decided it;\n`candidate` = a plausible equivalent nobody has confirmed; `drop?` = may have no counterpart. Update the status\n(and add a page in `sources/`) as each lands.\n\n| usaciv source (module) | Used for | Australian equivalent | Status |\n|---|---|---|---|\n| Census cartographic boundaries (`census_boundaries`) | land/water, borders | ABS ASGS 2021 STE + SA4 via geo.abs.gov.au ArcGIS | chosen |\n| Census gazetteer (`census_gazetteer`) | city points, areas | ASGS 2021 SUA (+ UCL) boundaries | chosen |\n| CBSA delineation (`cbsa_delineation`) | metro membership | SUA ↔ SA4 overlap | chosen (method open) |\n| ACS 1-yr / 5-yr (`acs`) | yields, citizens, lenses | ABS 2021 Census GCP DataPacks (STE, SA4, SUA) | chosen |\n| Population estimates (`pep`) | growth | ABS Regional Population (ERP by SA2/SA4) | candidate |\n| BEA GDP (`bea_gdp`) | Gold | ABS State Accounts GSP (+ income share model) | chosen |\n| ETOPO (`etopo`) | relief, depth | ETOPO via CoastWatch ERDDAP | chosen |\n| NLCD (`nlcd`) | land cover | GA Dynamic Land Cover / DEA Land Cover | candidate |\n| Natural Earth (`natural_earth`) | neighbours, lakes, rivers, roads, rail | Natural Earth (same) | chosen |\n| EIA-860M (`eia_860m`) | power plants | GA National Major Power Stations | chosen (GA) |\n| EIA coal, MSHA mines (`eia_coal`, `msha_mines`) | mines | GA Australian Operating Mines | chosen (GA) |\n| EIA shale plays (`eia_shale_plays`) | oil & gas | GA petroleum / gas basins | candidate |\n| BLS QCEW (`bls_qcew`) | districts, city badges | Census industry by SUA (location quotients) | candidate |\n| Ports, airports (`transport_hubs`) | ports, airports | BITRE port and airport traffic | candidate |\n| FAF5 (`faf5`) | trade routes | BITRE freight data | candidate / drop? |\n| MIRTA, DMDC, OLDCC (`mirta`, `dmdc`, `oldcc`) | military | Defence bases (public lists), Census ADF counts | candidate / drop? |\n| NPS parks + visits (`nps`, `nps_visits`) | park wonders | CAPAD protected areas; World Heritage list | candidate |\n| NHL landmarks (`nrhp_nhl`) | landmark wonders | National Heritage List | candidate |\n| IPEDS, NSF HERD (`ipeds`, `nsf_herd`) | universities | Dept of Education higher-ed stats; ERA / HERDC | candidate |\n| Religion Census (`usrc_2020`) | faith lenses | Census 2021 religious affiliation (RELP) | candidate |\n| CDC PLACES (`cdc_places`) | wellbeing | Census long-term health conditions | candidate |\n| OpenFEMA, NOAA billion (`openfema`, `noaa_billion`) | disasters | Disaster Assist / AIDR knowledge hub | candidate / drop? |\n\nEndpoints and quirks belong on the per-source pages: [ABS Census 2021](../sources/abs-census-2021.md),\n[ABS ASGS 2021](../sources/abs-asgs-2021.md), [Geoscience Australia](../sources/geoscience-australia.md),\n[ETOPO](../sources/etopo.md), [Natural Earth](../sources/natural-earth.md).\n"
+},
+{
+"id": "concepts/yields.md",
+"section": "concepts",
+"title": "Yields (Food, Production, Gold, Science, Culture)",
+"type": "concept",
+"status": "current",
+"updated": "2026-12-01",
+"sources": [
+"../../pipeline/build/yields.py",
+"../../README.md"
+],
+"body": "# Yields (Food, Production, Gold, Science, Culture)\n\nYields are **names given to real figures**, defined in `pipeline/build/yields.py`.\n\n| Yield | usaciv | auciv |\n|---|---|---|\n| Food (糧食) | ACS agriculture, forestry, fishing & hunting workers | Census 2021 ANZSIC A workers (**Planned**) |\n| Production (生產) | ACS industry job counts | Census industry job counts (**Planned**) |\n| Gold (金錢) | BEA GDP by county | State GSP shared by income, ≈ ([decision](../decisions/gold-yield-model.md)) |\n| Science (科學) | ACS industry job counts | Census industry job counts (**Planned**) |\n| Culture (文化) | ACS industry job counts | Census industry job counts (**Planned**) |\n\nJob counts are by place of **residence**, not workplace. Exact industry-to-yield mapping for ANZSIC divisions is\n**open**: record it here when the build thread commits it.\n"
+},
+{
+"id": "sources/abs-asgs-2021.md",
+"section": "sources",
+"title": "ABS ASGS 2021 boundaries",
+"type": "source",
+"status": "current",
+"updated": "2026-12-01",
+"sources": [
+"../raw/2026-12-01-build-thread-decisions.md"
+],
+"body": "# ABS ASGS 2021 boundaries\n\n**Publisher:** ABS, Australian Statistical Geography Standard Edition 3 (2021). **Licence:** CC BY 4.0.\n**What:** STE, SA4 and SUA polygons. **Access:** geo.abs.gov.au ArcGIS REST services; layer 1 = generalised\ngeometry (small enough for the 25 km grid).\n**Used for:** state borders and colours, region (SA4) ownership of each hex, city (SUA) footprints.\nSee [geography mapping](../decisions/geography-mapping.md).\n"
+},
+{
+"id": "sources/abs-census-2021.md",
+"section": "sources",
+"title": "ABS 2021 Census DataPacks",
+"type": "source",
+"status": "current",
+"updated": "2026-12-01",
+"sources": [
+"../raw/2026-12-01-build-thread-decisions.md"
+],
+"body": "# ABS 2021 Census DataPacks\n\n**Publisher:** Australian Bureau of Statistics. **Licence:** CC BY 4.0 (credit ABS).\n**What:** General Community Profile (GCP) DataPacks, CSV zips per geography (STE, SA4, SUA, …), Census night 10 Aug 2021.\n**Used for:** yields (industry of employment), citizens rows (occupation, age, commute, education, birthplace),\nlenses (income, education, housing, etc.), the share key for [Gold](../decisions/gold-yield-model.md).\n**Quirks:** cells are randomly perturbed for confidentiality, so small counts do not add up exactly; table ids are\nG01…G62 with long column names; place-of-usual-residence counts. Exact download URLs: record when the source module\nlands (`pipeline/sources/`).\n"
+},
+{
+"id": "sources/etopo.md",
+"section": "sources",
+"title": "ETOPO relief",
+"type": "source",
+"status": "current",
+"updated": "2026-12-01",
+"sources": [
+"../raw/2026-12-01-build-thread-decisions.md"
+],
+"body": "# ETOPO relief\n\n**Publisher:** NOAA NCEI, served via the CoastWatch ERDDAP. **Licence:** public domain.\n**Used for:** elevation, hill-shading, ocean depth, terrain classes (mountains, hills). Same source as usaciv with\nthe bounding box moved to Australia.\n"
+},
+{
+"id": "sources/geoscience-australia.md",
+"section": "sources",
+"title": "Geoscience Australia",
+"type": "source",
+"status": "current",
+"updated": "2026-12-01",
+"sources": [
+"../raw/2026-12-01-build-thread-decisions.md"
+],
+"body": "# Geoscience Australia\n\n**Publisher:** Geoscience Australia (GA). **Licence:** generally CC BY 4.0.\n**Used for:** resources: power stations and operating mines (replacing EIA-860M, EIA coal, MSHA). Candidates for\noil and gas basins and land cover (see [US → AU sources](../concepts/us-to-au-sources.md)).\n**Access:** GA web services / data.gov.au (network allowlist already opened). Record exact datasets on landing.\n"
+},
+{
+"id": "sources/natural-earth.md",
+"section": "sources",
+"title": "Natural Earth",
+"type": "source",
+"status": "current",
+"updated": "2026-12-01",
+"sources": [
+"../raw/2026-12-01-build-thread-decisions.md"
+],
+"body": "# Natural Earth\n\n**Publisher:** Natural Earth (public domain), fetched via raw.githubusercontent.\n**Used for:** neighbouring countries (Indonesia, PNG, NZ edges), lakes, rivers, roads, railroads (1:50m / 1:10m).\nSame as usaciv. Australia's many intermittent rivers and salt lakes (e.g. Kati Thanda–Lake Eyre) may need styling.\n"
+},
+{
+"id": "log.md",
+"section": "history",
+"title": "Wiki log",
+"type": "",
+"status": "",
+"updated": "",
+"sources": [],
+"body": "# Wiki log\n\nAppend-only. Newest at the bottom. `grep \"^## \\[\" wiki/log.md | tail -5` shows the latest entries.\n\n## [2026-12-01] init | Wiki created\n- pages: all initial pages (see index.md)\n- source: raw/2026-12-01-karpathy-llm-wiki.md, raw/2026-12-01-build-thread-decisions.md, usaciv baseline (commit 29d3a2e)\n- note: build thread had pushed only the baseline; Australian code not yet in the repo, so code-level claims\n  about the port are marked Planned / Unverified.\n\n## [2026-12-01] schema | In-game wiki reader\n- pages: CLAUDE.md (new step: rebuild pages.json; reader section)\n- code: wiki/build_site.py, web/wiki/ (index.html, wiki.css, wiki.js, pages.json)\n- source: Blue asked for a readable wiki page linked from the game, in the game's style\n"
+},
+{
+"id": "raw/2026-12-01-build-thread-decisions.md",
+"section": "raw",
+"title": "Build thread decisions as of 2026-12-01 (captured, do not edit)",
+"type": "",
+"status": "",
+"updated": "",
+"sources": [],
+"body": "# Build thread decisions as of 2026-12-01 (captured, do not edit)\n\nCaptured by the wiki thread on 2026-12-01 ~12:15 UTC from the project thread \"打造澳洲版 usaciv 遊戲並上線\"\nand from the project's shared memory. Paraphrased; who said it is noted.\n\n**Blue (user), 2026-12-01 11:58 UTC, original ask:** make an Australian version of https://karpathy.ai/usaciv/\n(Karpathy's usaciv, source published). Plan and execute. (1) Public repo under bluekidds on GitHub. (2) Split the\nwork across multiple agents by role (design, development, testing, deploy), matching the model to the job, e.g.\nHaiku for low-level file work. (3) Find matching data sources and design a database and data pipeline for them.\n(4) Goal: a playable Australian version online. Don't ask unless it means spending money; keep going.\n\n**Blue, later the same hour:**\n- The game must be in English and Traditional Chinese, with a language switch.\n- Any action repeated more than three times becomes a reusable skill.\n- Music: original, fits the game, **classical** style. Blue suggested \"agy\" = Google Antigravity using their\n  Google AI Pro quota; it is a desktop IDE on Blue's computer and not usable from the cloud container.\n- Avoid wasted work and context: no re-doing, no re-reading, tight briefs.\n- Repo `bluekidds/auciv` was created by Blue at ~12:07 UTC.\n\n**Build agent (Claude), 12:01-12:07 UTC:**\n- Architecture read: Python pipeline (source → interim → builder → `web/data/*.json`) + plain Canvas front end\n  that is almost entirely data-driven, so the port is mostly a data swap.\n- Network access opened for ABS, Geoscience Australia, data.gov.au, Natural Earth, ETOPO hosts.\n- Mapping: the 8 states/territories are \"states\"; SA4 regions are the \"county\"-level regions (lenses, region\n  table); Significant Urban Areas (SUA) are cities. Data mainly from ABS 2021 Census DataPacks, ASGS boundaries,\n  GA power stations / mines, etc.\n- A turn-based \"settler\" (開拓者) game mode will be added so it is actually playable; EN / zh-Hant switch.\n- Music: no agy in the container; original classical-style chamber score (piano, strings, flute) synthesised with\n  Web Audio in the browser: calm andante while exploring, lively allegretto in game mode, stately passage on\n  victory, switching with game state; may quote public-domain classics (Bach, Mozart, Satie). Free, no licensing.\n  A hook will be left so recorded audio files can replace the synth later.\n- Baseline usaciv source pushed to `bluekidds/auciv` keeping Karpathy's MIT licence. Deploy target: GitHub Pages.\n\n**Project memory (written by the build thread):**\n- Target site https://bluekidds.github.io/auciv/\n- states = 8 STE (`fips` field holds ABS STE code \"1\"..\"8\", `abbr` NSW..ACT); counties = SA4 (`geoid` = SA4 code);\n  cities = SUA.\n- Projection: Australian Albers (EPSG:3577 parameters) in `pipeline/core/geo.py`; 25 km hexes.\n- Data endpoints: ABS ASGS 2021 via geo.abs.gov.au ArcGIS (layer 1 = generalised); ABS 2021 Census GCP DataPacks\n  zips; ETOPO via CoastWatch ERDDAP; Natural Earth via raw.githubusercontent.\n- Gold = state GSP; regions and cities get a share of state GSP by Census total personal income (modelled).\n- i18n: `web/js/i18n.js` core (`t`, `addStrings`, `dataName` → `name_zh`); data files carry `*_zh` fields.\n- Extras: game mode in `web/js/ext/game/`, music in `web/js/ext/music/`.\n"
+},
+{
+"id": "raw/2026-12-01-karpathy-llm-wiki.md",
+"section": "raw",
+"title": "Karpathy \"LLM wiki\" idea file (summary, captured 2026-12-01)",
+"type": "",
+"status": "",
+"updated": "",
+"sources": [],
+"body": "# Karpathy \"LLM wiki\" idea file (summary, captured 2026-12-01)\n\nSource: https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f (linked by Blue as the model for this wiki).\n\n- Instead of RAG over raw documents, an LLM incrementally builds and maintains a persistent, compounding wiki of\n  markdown files that sits between you and the raw sources.\n- Three layers: raw sources (immutable, read-only to the LLM); the wiki (LLM-generated pages: summaries, entities,\n  concepts, comparisons, overview, synthesis; the LLM owns it); the schema (CLAUDE.md / AGENTS.md: structure,\n  conventions, workflows).\n- `index.md`: catalogue, a link + one-line summary per page, grouped by category; read first on every query.\n- `log.md`: append-only chronology; consistent prefix like `## [2026-04-02] ingest | Title` so it greps.\n- Ingest: read source, discuss takeaways, write summary page, update index, update related pages (often 10-15),\n  append to log. Query: search pages, answer with citations, file good answers back as pages. Lint: contradictions,\n  stale claims, orphans, missing pages and cross-links, data gaps.\n- \"The wiki is just a git repo of markdown files.\" Everything is optional and modular.\n"
+}
+]
+}
