@@ -12,3 +12,8 @@ Append-only. Newest at the bottom. `grep "^## \[" wiki/log.md | tail -5` shows t
 - pages: CLAUDE.md (new step: rebuild pages.json; reader section)
 - code: wiki/build_site.py, web/wiki/ (index.html, wiki.css, wiki.js, pages.json)
 - source: Blue asked for a readable wiki page linked from the game, in the game's style
+
+## [2026-12-01] ingest | Australian port landed on main (ec9ebcf)
+- pages: overview, decisions/{geography-mapping, projection-and-grid, gold-yield-model, i18n-en-zh-hant, classical-web-audio-music, deploy-github-pages}, decisions/founders-game-mode (renamed from settler-game-mode), concepts/{us-to-au-sources, yields}, sources/{abs-census-2021, abs-asgs-2021, geoscience-australia, abs-erp-gsp*, land-cover*, bitre-and-wonders*}, architecture/testing*, open-questions, index (* = new)
+- source: raw/2026-12-01-build-thread-landed.md, docs/GAME_DESIGN.md, docs/AU_SOURCES.md
+- note: game name is Founders (拓荒者), superseding the working name settler (開拓者)
