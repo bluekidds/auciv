@@ -243,6 +243,58 @@ test("full games end by turn limit or victory, with sane scores", () => {
   }
 });
 
+
+test("rivals: separate land, no overlap, synthetic and real", () => {
+  const s = R.newGame(board, { cityId: "A", seed: 5, rivals: 2 });
+  const seen = new Map();
+  for (const f of R.factions(s)) for (const c of f.territory) {
+    assert.ok(!seen.has(c), `cell ${c} owned twice`);
+    seen.set(c, f.fid | 0);
+  }
+  for (const r of s.rivals) assert.ok(r.color && r.persona);
+  // a rival's tile cannot be claimed, only annexed (and never next to its settlement)
+  if (s.rivals.length) {
+    const r = s.rivals[0];
+    const c = r.territory.find((x) => x !== r.settlements[0].cell);
+    assert.equal(R.canClaim(s, board, c).why, "why.rival");
+    assert.equal(R.canAnnex(s, board, r.settlements[0].cell).ok, false);
+  }
+  const copy = R.deserialize(R.serialize(s), board);
+  assert.ok(copy && copy.rivals.length === s.rivals.length && R.ownerOf(copy, s.rivals[0]?.territory[0] ?? -1) === (s.rivals.length ? 1 : undefined));
+});
+
+test("choice events: both options apply, costs are checked", () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = R.newGame(board, { cityId: "A", seed });
+    s.turn = 8;
+    s.stock = [200, 200, 200, 200, 200];
+    let e = null;
+    for (let k = 0; k < 60 && !(e && e.kind === "choice"); k++) { s.pending = null; e = R.rollEvent(s, board); }
+    if (!e || e.kind !== "choice") continue;
+    const before = s.stock.slice();
+    const r = R.resolve(s, board, "a");
+    assert.ok(r.ok, `option a of ${e.id}`);
+    assert.equal(s.pending, null);
+    const o = e.opts[0];
+    for (let k = 0; k < 5; k++) assert.equal(s.stock[k], before[k] - (o.cost?.[k] || 0) + (o.gain?.[k] || 0));
+    return;
+  }
+  assert.fail("no choice event rolled");
+});
+
+test("charters: offer, take, complete for a reward", () => {
+  const s = R.newGame(board, { cityId: "A", seed: 3 });
+  assert.equal(s.offer.length, 2);
+  assert.ok(R.takeCharter(s, board, 0).ok);
+  assert.ok(s.charter && !s.offer);
+  s.charter = { id: "town", target: 1, deadline: s.turn + 5, reward: [0, 0, 7, 0, 0] };
+  const g = s.stock[2];
+  R.endTurn(s, board);
+  assert.equal(s.charters, 1);
+  assert.ok(s.stock[2] >= g + 7);
+  assert.ok(s.offer?.length === 2 || s.pending, "a new offer follows");
+});
+
 // The real data, when present: games from several start cities finish in a sensible number of turns.
 const dataDir = new URL("../../../data/", import.meta.url);
 if (fs.existsSync(new URL("world.json", dataDir))) {

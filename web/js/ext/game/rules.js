@@ -15,10 +15,29 @@ export const YIELDS = ["food", "production", "gold", "science", "culture"];
 const F = 0, P = 1, G = 2, S = 3, C = 4;
 
 export const DIFFICULTIES = {
-  easy: { cost: 0.85, events: 0.25, harm: 0.75, mult: 0.8, start: [25, 20, 30, 0, 12], pop: 2 },
-  normal: { cost: 1, events: 0.35, harm: 1, mult: 1, start: [15, 12, 20, 0, 8], pop: 1 },
-  hard: { cost: 1.2, events: 0.45, harm: 1.3, mult: 1.3, start: [8, 6, 10, 0, 4], pop: 1 },
+  easy: { cost: 0.85, events: 0.45, harm: 0.75, mult: 0.8, start: [25, 20, 30, 0, 12], pop: 2, rival: 0.45, rivals: 2 },
+  normal: { cost: 1, events: 0.5, harm: 1, mult: 1, start: [15, 12, 20, 0, 8], pop: 1, rival: 0.65, rivals: 3 },
+  hard: { cost: 1.2, events: 0.55, harm: 1.3, mult: 1.3, start: [8, 6, 10, 0, 4], pop: 1, rival: 0.85, rivals: 3 },
 };
+
+// Rival colonies: AI factions that start in other big cities and race you for the land.
+export const RIVAL_COLORS = ["#e0645a", "#58a9e6", "#a77de0"];
+export const PERSONAS = ["expansionist", "builder", "scholar"];
+const PERSONA_CLAIMS = { expansionist: 2, builder: 1, scholar: 1 };
+
+// A colony's charter from the state it starts in (its first listed state).
+export const TRAITS = {
+  NSW: { port: 2 }, // +2 Gold per coastal settlement
+  VIC: { rush: 2, prod: 1 }, // mineral finds pay double, +1 Production per settlement
+  QLD: { food: 2 }, // +2 Food per settlement
+  WA: { iron: 1, claim: 0.85 }, // mineral and hill tiles +1 Production, claims 15% cheaper
+  SA: { sci: 1.3 }, // Science ×1.3
+  TAS: { haven: 0.6, cult: 1 }, // hazards 40% rarer, +1 Culture per settlement
+  NT: { claim: 0.7 }, // claims 30% cheaper
+  ACT: { sci1: 1, cult: 1 }, // +1 Science and +1 Culture per settlement
+};
+const trait = (s) => TRAITS[s.trait] || {};
+export const CHARTER_TURNS = 5;
 
 export const MAX_TURNS = 30;
 export const MAX_POP = 10;
@@ -26,8 +45,8 @@ export const WORK_RADIUS = 2;
 export const FOOD_PER_POP = 2;
 export const MIN_SPACING = 3;
 // Early victories (checked at the end of each turn) and the medal thresholds for the final score.
-export const VICTORY = { frontier: 60, knowledge: null /* all advances */, heritage: 500, growth: 32 };
-export const MEDALS = [["gold", 850], ["silver", 650], ["bronze", 450]];
+export const VICTORY = { frontier: 100, knowledge: null /* all advances */, heritage: 800, growth: 45 };
+export const MEDALS = [["gold", 1100], ["silver", 850], ["bronze", 600]];
 
 export const PROJECTS = [
   { id: "granary", cost: 15, add: [2, 0, 0, 0, 0] },
@@ -38,10 +57,9 @@ export const PROJECTS = [
   { id: "brigade", cost: 16, add: [0, 0, 0, 0, 0] }, // resilience: hazards near this settlement do half harm
 ];
 export const ADVANCES = ["irrigation", "mining", "surveying", "commerce", "firecraft", "universities", "broadcasting", "renewables"];
-const ADV_COST = [20, 30, 42, 56, 72, 90, 110, 132];
+const ADV_COST = [20, 34, 52, 74, 100, 130, 165, 205];
 
 export const HAZARDS = ["bushfire", "flood", "drought", "storm"];
-const BOONS = ["harvest", "migrants", "prospect", "festival", "trade"];
 
 // --- small helpers ---------------------------------------------------------------------------------------------------
 
@@ -92,6 +110,34 @@ export function ring(grid, i, r) {
   }
   return [...seen];
 }
+
+// --- factions and land ownership ------------------------------------------------------------------------------------
+// The player is the root state (fid 0); rivals live in s.rivals with the same shape, so every rule works on either.
+// Who owns each cell is a Map kept on the root as a non-enumerable property (never saved) and rebuilt when missing.
+
+export const factions = (root) => [root, ...(root.rivals || [])];
+const rootOf = (f) => f.__root || f;
+const fidOf = (f) => f.fid | 0;
+const hidden = (o, k, v) => Object.defineProperty(o, k, { value: v, enumerable: false, writable: true, configurable: true });
+
+/** Link rivals to the root (after newGame or a load) and drop the cached ownership map. */
+export function attach(root) {
+  for (const r of root.rivals || []) hidden(r, "__root", root);
+  hidden(root, "__occ", null);
+  return root;
+}
+export function owners(f) {
+  const root = rootOf(f);
+  if (!root.__occ) {
+    const m = new Map();
+    for (const x of factions(root)) for (const c of x.territory) m.set(c, fidOf(x));
+    hidden(root, "__occ", m);
+  }
+  return root.__occ;
+}
+export const ownerOf = (f, cell) => owners(f).get(cell);
+export const factionById = (root, fid) => (fid ? root.rivals?.[fid - 1] : root);
+const allSettlements = (f) => factions(rootOf(f)).flatMap((x) => x.settlements);
 
 // --- the board: per-cell yields and hazards from the real data -------------------------------------------------------
 
@@ -227,49 +273,103 @@ export function startCandidates(board, n = 60) {
   return board.cities.filter((c) => c.cell != null && board.land[c.cell]).slice(0, n);
 }
 
-export function newGame(board, { cityId, difficulty = "normal", seed = 1 } = {}) {
+export const stateOf = (city) => city?.states?.[0] || null;
+
+function newFaction(board, city, fid, diff, extra = {}) {
+  const d = DIFFICULTIES[diff];
+  return {
+    fid, start: city.id, trait: TRAITS[stateOf(city)] ? stateOf(city) : null, turn: 1, difficulty: diff,
+    stock: [...d.start], earned: [0, 0, 0, 0, 0], territory: [], settlements: [], advances: [], scorched: {}, drought: 0,
+    revealed: [], discovered: [], pending: null, log: [], over: null, perks: {}, ...extra,
+  };
+}
+function plant(f, board, city, pop) {
+  f.settlements.push({ cell: city.cell, name: { c: city.id }, pop, b: [], t: 1 });
+  addTerritory(f, board, city.cell);
+  for (const n of neighbours(board.grid, city.cell)) if (board.land[n]) addTerritory(f, board, n, true);
+}
+
+/** Rival starts: the biggest cities far from the player and each other, preferring other states. */
+export function rivalStarts(board, city, n, rnd = Math.random) {
+  const all = board.cities.filter((c) => c.cell != null && board.land[c.cell] && c.id !== city.id);
+  // a random order among the 14 biggest cities (a different rival line-up each game), then the rest by size
+  const top = all.slice(0, 14).map((c) => [rnd(), c]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const pool = [...top, ...all.slice(14)];
+  const picked = [];
+  // one close neighbour (8 to 14 hexes away) among the 40 biggest cities, so borders meet mid-game
+  const near = all.slice(0, 40).filter((c) => { const d = hexDist(board.grid, city.cell, c.cell); return d >= 8 && d <= 14; })
+    .map((c) => [rnd(), c]).sort((a, b) => a[0] - b[0]).map((x) => x[1])[0];
+  if (near && n > 0) picked.push(near);
+  const far = (c, minD) => [city, ...picked].every((x) => hexDist(board.grid, x.cell, c.cell) >= minD);
+  const states = () => new Set([city, ...picked].map(stateOf));
+  for (const minD of [16, 12, 9, 6]) {
+    for (const c of pool) if (picked.length < n && !picked.includes(c) && far(c, minD) && !states().has(stateOf(c))) picked.push(c);
+    for (const c of pool) if (picked.length < n && !picked.includes(c) && far(c, minD)) picked.push(c);
+    if (picked.length >= n) break;
+  }
+  return picked;
+}
+
+export function newGame(board, { cityId, difficulty = "normal", seed = 1, rivals } = {}) {
   const diff = DIFFICULTIES[difficulty] ? difficulty : "normal";
   const city = board.cities.find((c) => c.id === cityId) || startCandidates(board, 1)[0];
   if (!city) throw new Error("no start city");
   const d = DIFFICULTIES[diff];
-  const s = {
-    v: 1, seed: seed >>> 0, rng: seed >>> 0, turn: 1, maxTurns: MAX_TURNS, difficulty: diff, start: city.id,
-    stock: [...d.start], earned: [0, 0, 0, 0, 0],
-    territory: [], settlements: [], advances: [], scorched: {}, drought: 0,
-    revealed: [], discovered: [], pending: null, log: [], over: null, last: null,
-  };
-  s.settlements.push({ cell: city.cell, name: { c: city.id }, pop: d.pop, b: [], t: 1 });
-  addTerritory(s, board, city.cell);
-  for (const n of neighbours(board.grid, city.cell)) if (board.land[n]) addTerritory(s, board, n, true);
+  const s = newFaction(board, city, 0, diff, {
+    v: 2, seed: seed >>> 0, rng: seed >>> 0, maxTurns: MAX_TURNS, last: null, rivals: [], charters: 0, charter: null, offer: null,
+  });
+  attach(s);
+  plant(s, board, city, d.pop);
+  const n = rivals ?? d.rivals;
+  const order = [0, 1, 2].sort(() => rand(s) - 0.5);
+  rivalStarts(board, city, n, () => rand(s)).forEach((c, k) => {
+    const r = newFaction(board, c, k + 1, diff, { color: RIVAL_COLORS[k % RIVAL_COLORS.length], persona: PERSONAS[order[k % 3]], mood: 0, truce: 0 });
+    s.rivals.push(r);
+    attach(s);
+    plant(r, board, c, d.pop);
+  });
   log(s, "log.start", { place: { c: city.id } });
+  s.offer = charterOffer(s, board);
   return s;
 }
 
 function log(s, k, v = {}) {
   s.log.push({ t: s.turn, k, v });
-  if (s.log.length > 120) s.log.splice(0, s.log.length - 120);
+  const cap = s.fid ? 8 : 120;
+  if (s.log.length > cap) s.log.splice(0, s.log.length - cap);
 }
 
 function addTerritory(s, board, cell, quiet = false) {
-  if (s.territory.includes(cell)) return;
+  if (s.territory.includes(cell)) return false;
+  const o = ownerOf(s, cell);
+  if (o != null && o !== fidOf(s)) return false;
   s.territory.push(cell);
+  owners(s).set(cell, fidOf(s));
   const ri = board.resAt.get(cell);
   if (ri != null && !s.discovered.includes(cell)) {
     s.discovered.push(cell);
     const cat = board.typeCat.get(board.resources.items[ri].type);
     const rich = s.revealed.includes(cell) ? 2 : 1;
     const gain = cat === "agri" ? [15, 0, 4, 0, 0] : cat === "mineral" ? [0, 12, 12, 0, 0] : [0, 10, 8, 0, 0];
+    if (cat === "mineral" && trait(s).rush) for (let k = 0; k < 5; k++) gain[k] *= trait(s).rush;
     for (let k = 0; k < 5; k++) { s.stock[k] += gain[k] * rich; s.earned[k] += gain[k] * rich; }
     log(s, rich > 1 ? "log.discover.rich" : "log.discover", { res: ri, gain: gain.map((x) => x * rich) });
-  } else if (!quiet) {
-    /* plain claims are not logged (the map shows them) */
   }
+  return true;
+}
+function removeTerritory(f, cell) {
+  const i = f.territory.indexOf(cell);
+  if (i < 0) return;
+  f.territory.splice(i, 1);
+  owners(f).delete(cell);
+  delete f.scorched[cell];
 }
 
 // --- derived numbers -------------------------------------------------------------------------------------------------
 
 const costMul = (s) => DIFFICULTIES[s.difficulty].cost;
-export const claimCost = (s) => Math.max(2, Math.round((3 + 0.3 * s.territory.length) * costMul(s) * (has(s, "surveying") ? 0.65 : 1)));
+export const claimCost = (s) => Math.max(2, Math.round((3 + 0.4 * s.territory.length) * costMul(s) * (has(s, "surveying") ? 0.65 : 1) * (trait(s).claim || 1)));
+export const annexCost = (s) => claimCost(s) * 3;
 export const foundCost = (s) => [Math.round(15 * costMul(s)), Math.round((30 + 16 * (s.settlements.length - 1) + 7 * (s.settlements.length - 1) ** 2) * costMul(s))]; // [food, production]
 export const growCost = (s, st) => Math.round((12 + 10 * st.pop) * costMul(s));
 export const projectCost = (s, p) => Math.round(p.cost * costMul(s));
@@ -289,6 +389,7 @@ export function tileYields(s, board, cell) {
   if (has(s, "irrigation") && (y[F] >= 2 || board.river[cell])) y[F] += 1;
   if (has(s, "mining") && (cat === "mineral" || (board.world.relief?.[cell] | 0) >= 1)) y[P] += cat === "mineral" ? 2 : 1;
   if (has(s, "renewables") && cat === "energy") { y[G] += 2; y[P] += 1; }
+  if (trait(s).iron && (cat === "mineral" || (board.world.relief?.[cell] | 0) >= 1)) y[P] += 1;
   return y;
 }
 
@@ -321,12 +422,20 @@ export function income(s, board) {
       if (p) for (let j = 0; j < 5; j++) out[j] += p.add[j];
     }
     if (has(s, "renewables")) out[G] += 1;
+    const tr = trait(s);
+    if (tr.port && board.coastal[st.cell]) out[G] += tr.port;
+    if (tr.prod) out[P] += tr.prod;
+    if (tr.food) out[F] += tr.food;
+    if (tr.cult) out[C] += tr.cult;
+    if (tr.sci1) out[S] += tr.sci1;
+    if (s.perks?.rail) out[G] += 1;
     bySettlement[k] = out;
     for (let j = 0; j < 5; j++) total[j] += out[j];
   }
   if (has(s, "commerce")) total[G] *= 1.25;
   if (has(s, "universities")) total[S] *= 1.3;
   if (has(s, "broadcasting")) total[C] *= 1.3;
+  if (trait(s).sci) total[S] *= trait(s).sci;
   if (s.drought >= s.turn) total[F] *= 0.5;
   for (let j = 0; j < 5; j++) total[j] = Math.round(total[j]);
   const gross = [...total];
@@ -347,6 +456,7 @@ export function score(s) {
     advances: s.advances.length * 12,
     projects: s.settlements.reduce((a, x) => a + x.b.length, 0) * 4,
     culture: Math.floor(s.earned[C] / 5),
+    charters: (s.charters | 0) * 15,
     treasury: Math.floor(Math.max(0, s.stock[G]) / 10),
     victory: s.over?.victory && s.over.victory !== "time" ? 100 + 5 * Math.max(0, s.maxTurns - s.over.turn) : 0,
   };
@@ -379,6 +489,8 @@ export function canClaim(s, board, cell, withGold = false) {
   const cost = claimCost(s);
   if (!(cell >= 0 && cell < board.size) || !board.land[cell]) return { ...fail("why.notLand"), cost };
   if (s.territory.includes(cell)) return { ...fail("why.owned"), cost };
+  const o = ownerOf(s, cell);
+  if (o != null && o !== fidOf(s)) return { ...fail("why.rival"), cost };
   if (!adjacentToTerritory(s, board, cell)) return { ...fail("why.notAdjacent"), cost };
   if (withGold ? s.stock[G] < cost * 2 : s.stock[C] < cost) return { ...fail(withGold ? "why.gold" : "why.culture"), cost };
   return { ok: true, cost };
@@ -393,13 +505,42 @@ export function claim(s, board, cell, { withGold = false } = {}) {
   return r;
 }
 
+/** Take a rival's border tile with Culture (3× a claim). Never a tile next to one of their settlements. */
+export function canAnnex(s, board, cell) {
+  const b = busy(s);
+  if (b) return b;
+  const cost = annexCost(s);
+  const o = ownerOf(s, cell);
+  if (o == null || o === fidOf(s)) return { ...fail("why.none"), cost };
+  const victim = factionById(rootOf(s), o);
+  if (victim.settlements.some((x) => hexDist(board.grid, x.cell, cell) <= 1)) return { ...fail("why.guarded"), cost };
+  if ((victim.truce | 0) >= s.turn || (s.truce | 0) >= s.turn) return { ...fail("why.truce"), cost };
+  if (!adjacentToTerritory(s, board, cell)) return { ...fail("why.notAdjacent"), cost };
+  if (s.stock[C] < cost) return { ...fail("why.culture"), cost };
+  return { ok: true, cost, from: o };
+}
+
+export function annex(s, board, cell) {
+  const r = canAnnex(s, board, cell);
+  if (!r.ok) return r;
+  s.stock[C] -= r.cost;
+  const root = rootOf(s), victim = factionById(root, r.from);
+  removeTerritory(victim, cell);
+  addTerritory(s, board, cell);
+  if (r.from === 0) log(root, "log.annexed", { fid: fidOf(s), cell });
+  else if (fidOf(s) === 0) { victim.mood = (victim.mood | 0) + 1; log(root, "log.annex", { fid: r.from, cell }); }
+  return r;
+}
+
 export function canFound(s, board, cell) {
   const b = busy(s);
   if (b) return b;
   const cost = foundCost(s);
   if (!(cell >= 0 && cell < board.size) || !board.land[cell]) return { ...fail("why.notLand"), cost };
   if (!s.territory.includes(cell) && !adjacentToTerritory(s, board, cell)) return { ...fail("why.notAdjacent"), cost };
-  if (s.settlements.some((x) => hexDist(board.grid, x.cell, cell) < MIN_SPACING)) return { ...fail("why.tooClose"), cost };
+  const o = ownerOf(s, cell);
+  if (o != null && o !== fidOf(s)) return { ...fail("why.rival"), cost };
+  if (allSettlements(s).some((x) => hexDist(board.grid, x.cell, cell) < MIN_SPACING)) return { ...fail("why.tooClose"), cost };
   if (s.stock[F] < cost[0]) return { ...fail("why.food"), cost };
   if (s.stock[P] < cost[1]) return { ...fail("why.production"), cost };
   return { ok: true, cost };
@@ -416,7 +557,8 @@ export function found(s, board, cell) {
   if (dup) name.d = dup + 1;
   s.settlements.push({ cell, name, pop: 1, b: [], t: s.turn });
   addTerritory(s, board, cell);
-  log(s, "log.found", { set: s.settlements.length - 1 });
+  if (fidOf(s)) log(rootOf(s), "log.rival.found", { fid: fidOf(s), name });
+  else log(s, "log.found", { set: s.settlements.length - 1 });
   return r;
 }
 
@@ -490,65 +632,149 @@ const nearestSettlement = (s, board, cell) => {
   return { k: best, d: bd };
 };
 
-function prospectTargets(s, board) {
+function prospectTargets(s, board, r = 3) {
   const terr = new Set(s.territory), out = [];
   for (const [cell] of board.resAt) {
-    if (terr.has(cell) || s.revealed.includes(cell)) continue;
-    if (s.territory.some((t) => hexDist(board.grid, t, cell) <= 3)) out.push(cell);
+    if (terr.has(cell) || s.revealed.includes(cell) || ownerOf(s, cell) != null) continue;
+    if (s.territory.some((t) => hexDist(board.grid, t, cell) <= r)) out.push(cell);
   }
   return out;
 }
 
-/** Roll this turn's event (after income). Hazards wait for the player's choice in s.pending. */
+// Choice events: two options with a trade-off. Numbers grow with the turn; `when` gates an event.
+// Option fields: cost/gain [5], pop (citizens at the event's settlement), claims (free best tiles), reveal (prospects),
+// perk (permanent flag), seize (rival border tiles taken), truce (turns of peace with that rival).
+const CHOICES = [
+  { id: "goldrush", w: (s, b) => (s.territory.some((c) => b.typeCat.get(b.resources.items[b.resAt.get(c)]?.type) === "mineral") ? 1 : 0.4),
+    opts: (s) => [{ id: "a", pop: 2, cost: [8 + s.turn, 0, 0, 0, 0] }, { id: "b", gain: [0, 0, 18 + 2 * s.turn, 0, 0] }] },
+  { id: "harvest", w: () => 1,
+    opts: (s) => [{ id: "a", gain: [12 + s.turn, 0, 0, 0, 0] }, { id: "b", gain: [0, 0, 8 + s.turn, 0, 0] }] },
+  { id: "migrants", w: () => 0.9,
+    opts: () => [{ id: "a", pop: 1 }, { id: "b", claims: 3 }] },
+  { id: "show", w: () => 0.7,
+    opts: (s) => [{ id: "a", cost: [0, 0, 10 + s.turn, 0, 0], gain: [0, 0, 0, 0, 14 + 2 * s.turn] }, { id: "b", gain: [0, 0, 0, 0, 5 + (s.turn >> 1)] }] },
+  { id: "expedition", w: (s, b) => (prospectTargets(s, b, 5).length ? 0.9 : 0),
+    opts: (s) => [{ id: "a", cost: [0, 0, 10 + (s.turn >> 1), 0, 0], reveal: 2, claims: 1 }, { id: "b", gain: [0, 0, 0, 4, 0] }] },
+  { id: "scholars", w: (s) => (s.advances.length < ADVANCES.length ? 0.7 : 0),
+    opts: (s) => [{ id: "a", cost: [0, 0, 14 + (s.turn >> 1), 0, 0], gain: [0, 0, 0, 16 + s.turn, 0] }, { id: "b", gain: [0, 0, 0, 0, 6] }] },
+  { id: "railway", w: (s) => (s.turn >= 7 && s.settlements.length >= 2 && !s.perks?.rail ? 0.8 : 0),
+    opts: (s) => [{ id: "a", cost: [0, 22 + s.turn, 0, 0, 0], perk: "rail" }, { id: "b", gain: [0, 0, 6, 0, 0] }] },
+  { id: "envoy", w: (s, b) => (neighbourRival(s, b) ? 1.3 : 0),
+    opts: (s) => [{ id: "a", gain: [0, 0, 12 + s.turn, 0, 0], truce: 6 }, { id: "b", seize: 2 }] },
+];
+export const CHOICE_IDS = CHOICES.map((c) => c.id);
+
+/** A rival whose land touches ours (the one with the longest shared border), or null. */
+export function neighbourRival(s, board) {
+  const count = new Map();
+  for (const c of s.territory) for (const n of neighbours(board.grid, c)) {
+    const o = ownerOf(s, n);
+    if (o) count.set(o, (count.get(o) || 0) + 1);
+  }
+  let best = null, bn = 0;
+  for (const [o, n] of count) if (n > bn) { bn = n; best = o; }
+  return best;
+}
+
+/** Roll this turn's event (after income). Hazards and choices wait for the player in s.pending. */
 export function rollEvent(s, board) {
   const d = DIFFICULTIES[s.difficulty];
   if (s.turn <= 2) return null;
-  const chance = d.events * (has(s, "firecraft") ? 0.75 : 1);
-  if (rand(s) >= chance) return null;
+  if (rand(s) >= d.events) return null;
   const terr = s.territory;
   const mean = (h) => terr.reduce((a, c) => a + board.hazard[h][c], 0) / Math.max(1, terr.length);
-  const coast = terr.filter((c) => board.coastal[c]).length;
-  const prospects = prospectTargets(s, board);
+  const hzMul = (has(s, "firecraft") ? 0.75 : 1) * (trait(s).haven || 1);
   const kinds = [
-    ...HAZARDS.map((h) => ({ kind: h, w: 2.6 * mean(h) })),
-    { kind: "harvest", w: 0.8 }, { kind: "migrants", w: 0.7 }, { kind: "festival", w: 0.6 },
-    { kind: "prospect", w: prospects.length ? 1.2 : 0 }, { kind: "trade", w: coast ? 0.7 : 0 },
+    ...HAZARDS.map((h) => ({ kind: h, w: 2.2 * mean(h) * hzMul })),
+    ...CHOICES.map((c) => ({ kind: "choice", c, w: c.w(s, board) * 0.55 })),
   ];
   const pick = pickWeighted(s, kinds, (x) => x.w);
   if (!pick) return null;
   const kind = pick.kind;
-  if (HAZARDS.includes(kind)) {
-    const cell = pickWeighted(s, terr, (c) => board.hazard[kind][c] + 0.001);
-    const near = nearestSettlement(s, board, cell);
-    const st = s.settlements[near.k];
-    const resilient = st.b.includes("brigade") && near.d <= WORK_RADIUS;
-    const cost = Math.round((6 + 1.5 * s.turn) * d.harm * (has(s, "firecraft") ? 0.5 : 1));
-    s.pending = { kind, cell, set: near.k, cost, resilient };
-    log(s, `ev.${kind}`, { set: near.k });
-    return s.pending;
-  }
-  // boons apply at once
-  const big = s.settlements.reduce((a, x, k) => (x.pop < s.settlements[a].pop || x.pop >= MAX_POP ? a : k), 0);
-  const gain = (k, n) => { s.stock[k] += n; s.earned[k] += n; };
-  if (kind === "harvest") { const n = 6 + Math.round(s.turn * 0.6); gain(F, n); log(s, "ev.harvest", { n }); }
-  else if (kind === "festival") { const n = 4 + Math.round(s.turn * 0.4); gain(C, n); log(s, "ev.festival", { n }); }
-  else if (kind === "trade") { const n = 5 + coast * 2; gain(G, n); log(s, "ev.trade", { n }); }
-  else if (kind === "migrants") {
+  if (kind === "choice") {
+    const c = pick.c;
+    const big = s.settlements.reduce((a, x, k) => (x.pop < s.settlements[a].pop && x.pop < MAX_POP ? k : a), 0);
     const st = s.settlements[big];
-    if (st.pop < MAX_POP) { st.pop += 1; log(s, "ev.migrants", { set: big }); }
-    else { gain(F, 10); log(s, "ev.harvest", { n: 10 }); }
-  } else if (kind === "prospect") {
-    const cell = prospects[Math.floor(rand(s) * prospects.length)];
-    s.revealed.push(cell);
-    log(s, "ev.prospect", { res: board.resAt.get(cell) });
+    const e = { kind: "choice", id: c.id, set: big, cell: st.cell, opts: c.opts(s, board) };
+    if (c.id === "envoy") e.fid = neighbourRival(s, board);
+    s.pending = e;
+    return e;
   }
-  return { kind };
+  const cell = pickWeighted(s, terr, (c) => board.hazard[kind][c] + 0.001);
+  const near = nearestSettlement(s, board, cell);
+  const st = s.settlements[near.k];
+  const resilient = st.b.includes("brigade") && near.d <= WORK_RADIUS;
+  const cost = Math.round((6 + 1.5 * s.turn) * d.harm * (has(s, "firecraft") ? 0.5 : 1));
+  s.pending = { kind, cell, set: near.k, cost, resilient };
+  log(s, `ev.${kind}`, { set: near.k });
+  return s.pending;
+}
+
+/** The best unowned land tiles touching f's territory (by total yield, resources first). */
+function bestFrontier(f, board, n, near = null) {
+  const terr = new Set(f.territory), seen = new Set(), out = [];
+  for (const t of f.territory) for (const c of neighbours(board.grid, t)) {
+    if (seen.has(c) || terr.has(c) || !board.land[c] || ownerOf(f, c) != null) continue;
+    seen.add(c);
+    if (near != null && hexDist(board.grid, near, c) > WORK_RADIUS + 1) continue;
+    out.push({ c, v: cellYields(board, c).reduce((a, b) => a + b, 0) + (board.resAt.has(c) ? 3 : 0) + (f.revealed?.includes(c) ? 4 : 0) });
+  }
+  return out.sort((a, b) => b.v - a.v || a.c - b.c).slice(0, n).map((x) => x.c);
+}
+function freeClaims(f, board, n, near = null) {
+  let got = 0;
+  for (let k = 0; k < n; k++) {
+    const [c] = bestFrontier(f, board, 1, near);
+    if (c == null) break;
+    addTerritory(f, board, c);
+    got++;
+  }
+  return got;
+}
+/** Rival tiles of `victim` that `f` could take: touching f, not next to a victim settlement. */
+function seizable(f, board, victim) {
+  const terr = new Set(f.territory), out = [];
+  for (const c of victim.territory) {
+    if (victim.settlements.some((x) => hexDist(board.grid, x.cell, c) <= 1)) continue;
+    if (neighbours(board.grid, c).some((n) => terr.has(n))) out.push(c);
+  }
+  return out;
+}
+
+function applyChoice(s, board, e, o) {
+  const st = s.settlements[e.set];
+  for (let k = 0; k < 5; k++) {
+    s.stock[k] -= o.cost?.[k] || 0;
+    s.stock[k] += o.gain?.[k] || 0;
+    s.earned[k] += o.gain?.[k] || 0;
+  }
+  const out = { pop: 0, claims: 0, reveal: 0, seized: 0 };
+  if (o.pop && st) { const n = Math.min(o.pop, MAX_POP - st.pop); st.pop += n; out.pop = n; }
+  if (o.reveal) for (const c of prospectTargets(s, board, 5).slice(0, o.reveal)) { s.revealed.push(c); out.reveal++; }
+  if (o.claims) out.claims = freeClaims(s, board, o.claims);
+  if (o.perk) s.perks = { ...(s.perks || {}), [o.perk]: true };
+  const rival = e.fid ? factionById(s, e.fid) : null;
+  if (o.truce && rival) { rival.truce = s.turn + o.truce; s.truce = s.turn + o.truce; rival.mood = 0; }
+  if (o.seize && rival) {
+    for (const c of seizable(s, board, rival).slice(0, o.seize)) { removeTerritory(rival, c); addTerritory(s, board, c); out.seized++; }
+    rival.mood = (rival.mood | 0) + 2;
+  }
+  return out;
 }
 
 /** Resolve a pending hazard: choice "respond" (pay s.pending.cost gold, small harm) or "endure" (full harm). */
 export function resolve(s, board, choice) {
   const e = s.pending;
   if (!e) return fail("why.none");
+  if (e.kind === "choice") {
+    const o = e.opts.find((x) => x.id === choice);
+    if (!o) return fail("why.none");
+    for (let k = 0; k < 5; k++) if ((o.cost?.[k] || 0) > s.stock[k]) return fail(`why.${YIELDS[k]}`);
+    const out = applyChoice(s, board, e, o);
+    s.pending = null;
+    log(s, "log.choice", { id: e.id, opt: o.id, set: e.set, fid: e.fid });
+    return { ok: true, kind: "choice", id: e.id, opt: o.id, ...out };
+  }
   const pay = choice === "respond";
   if (pay && s.stock[G] < e.cost) return fail("why.gold");
   if (pay) s.stock[G] -= e.cost;
@@ -584,8 +810,145 @@ export function resolve(s, board, choice) {
   return { ok: true, ...out };
 }
 
+// --- charters: short goals with a deadline ---------------------------------------------------------------------------
+// One charter is active at a time. When none is, the player is offered two and takes one (takeCharter). A charter
+// is checked at the end of each turn: met → reward and +15 score; past its deadline → it lapses. Either way a new
+// offer follows.
+
+const coastCount = (s, board) => s.territory.filter((c) => board.coastal[c]).length;
+const projectCount = (s) => s.settlements.reduce((a, x) => a + x.b.length, 0);
+const rivalMaxLand = (s) => Math.max(0, ...(s.rivals || []).map((r) => r.territory.length));
+export const CHARTERS = {
+  land: { cur: (s) => s.territory.length, target: (s) => s.territory.length + 5 + Math.floor(s.turn / 5), reward: (s) => [0, 0, 14 + s.turn, 0, 6] },
+  people: { cur: (s) => totalPop(s), target: (s) => totalPop(s) + 3, reward: (s) => [0, 0, 0, 0, 12 + s.turn] },
+  town: { cur: (s) => s.settlements.length, target: (s) => s.settlements.length + 1, reward: (s) => [10, 15 + s.turn, 0, 0, 0] },
+  learn: { cur: (s) => s.advances.length, target: (s) => s.advances.length + 1, reward: (s) => [0, 0, 16 + s.turn, 0, 0], when: (s) => s.advances.length < ADVANCES.length },
+  works: { cur: projectCount, target: (s) => projectCount(s) + 2, reward: (s) => [0, 0, 0, 12 + s.turn, 0] },
+  coast: { cur: coastCount, target: (s, b) => coastCount(s, b) + 3, reward: (s) => [10, 0, 18 + s.turn, 0, 0], when: (s, b) => s.territory.some((c) => b.coastal[c]) },
+  lead: { cur: (s) => s.territory.length, target: (s) => rivalMaxLand(s) + 1, reward: (s) => [0, 10, 0, 0, 14 + s.turn], when: (s) => (s.rivals || []).length && rivalMaxLand(s) >= s.territory.length },
+};
+export const CHARTER_IDS = Object.keys(CHARTERS);
+
+export function charterOffer(s, board) {
+  if (s.turn > s.maxTurns - 2) return null;
+  const ids = CHARTER_IDS.filter((id) => !CHARTERS[id].when || CHARTERS[id].when(s, board));
+  const out = [];
+  while (out.length < 2 && ids.length) {
+    const id = ids.splice(Math.floor(rand(s) * ids.length), 1)[0];
+    const c = CHARTERS[id];
+    out.push({ id, target: c.target(s, board), deadline: Math.min(s.maxTurns, s.turn + CHARTER_TURNS), reward: c.reward(s) });
+  }
+  return out;
+}
+export function takeCharter(s, board, i) {
+  const b = busy(s);
+  if (b && !(s.pending && b.why === "why.pending")) return b;
+  const c = s.offer?.[i];
+  if (!c) return fail("why.none");
+  s.charter = { ...c, deadline: Math.min(s.maxTurns, s.turn + CHARTER_TURNS) };
+  s.offer = null;
+  return { ok: true, charter: s.charter };
+}
+export function charterProgress(s, board) {
+  const c = s.charter;
+  if (!c) return null;
+  const cur = CHARTERS[c.id].cur(s, board);
+  return { cur, target: c.target, frac: clamp(cur / Math.max(1, c.target), 0, 1), left: c.deadline - s.turn };
+}
+function checkCharter(s, board) {
+  const c = s.charter;
+  if (!c) return null;
+  const p = charterProgress(s, board);
+  if (p.cur >= c.target) {
+    for (let k = 0; k < 5; k++) { s.stock[k] += c.reward[k]; s.earned[k] += c.reward[k]; }
+    s.charters = (s.charters | 0) + 1;
+    s.charter = null;
+    log(s, "log.charter.done", { id: c.id, gain: c.reward });
+    return "done";
+  }
+  if (s.turn >= c.deadline) {
+    s.charter = null;
+    log(s, "log.charter.fail", { id: c.id });
+    return "fail";
+  }
+  return null;
+}
+
+// --- rival colonies (AI) ---------------------------------------------------------------------------------------------
+
+/** One AI turn of actions for faction f (no income, no end of turn). Used by rivals and by the test bot. */
+export function aiActions(f, board, { claims = 3, persona = "builder", annexing = false, gold = true } = {}) {
+  if (f.pending?.kind === "choice") { if (!resolve(f, board, "a").ok) resolve(f, board, "b"); }
+  else if (f.pending) resolve(f, board, f.stock[G] >= f.pending.cost ? "respond" : "endure");
+  if (persona === "scholar" || f.stock[S] >= advanceCost(f)) for (const id of ADVANCES) if (research(f, board, id).ok) break;
+  // found a settlement on the best reachable site
+  if (f.stock[P] >= foundCost(f)[1] && f.stock[F] >= foundCost(f)[0]) {
+    const cands = new Set();
+    for (const t of f.territory) { cands.add(t); for (const n of neighbours(board.grid, t)) cands.add(n); }
+    let best = -1, bv = -1;
+    for (const c of cands) {
+      if (!canFound(f, board, c).ok) continue;
+      const v = ring(board.grid, c, 2).filter((x) => board.land[x] && ownerOf(f, x) == null || f.territory.includes(x))
+        .reduce((a, x) => a + cellYields(board, x).reduce((p, q) => p + q, 0), 0);
+      if (v > bv) { bv = v; best = c; }
+    }
+    if (best >= 0) found(f, board, best);
+  }
+  for (let k = 0; k < f.settlements.length; k++) {
+    if (persona !== "builder" && f.settlements[k].pop < 2 + f.turn / 6) grow(f, board, k);
+    for (const p of PROJECTS) if (build(f, board, k, p.id).ok) break;
+  }
+  for (let k = 0; k < f.settlements.length; k++) grow(f, board, k);
+  for (let n = 0; n < claims; n++) {
+    const [c] = bestFrontier(f, board, 1);
+    if (c == null || !claim(f, board, c).ok) break;
+  }
+  // spend surplus Gold: rush a project, then buy land, keeping a reserve for hazards
+  if (gold) {
+    const reserve = 10 + 2 * f.turn;
+    for (let k = 0; k < f.settlements.length; k++) {
+      const p = PROJECTS.find((x) => canBuild(f, k, x.id, true).ok);
+      if (p && f.stock[G] - projectCost(f, p) * 2 >= reserve) build(f, board, k, p.id, { withGold: true });
+    }
+    for (let n = 0; n < (persona === "builder" || persona === "scholar" ? 0 : 1); n++) {
+      const [c] = bestFrontier(f, board, 1);
+      if (c == null || f.stock[G] - claimCost(f) * 2 < reserve || !claim(f, board, c, { withGold: true }).ok) break;
+    }
+  }
+  if (annexing) {
+    const root = rootOf(f);
+    for (const victim of factions(root)) {
+      if (victim === f) continue;
+      const cells = seizable(f, board, victim);
+      if (cells.length && annex(f, board, cells[0]).ok) break;
+    }
+  }
+}
+
+function rivalTurn(root, board, r) {
+  r.turn = root.turn;
+  r.difficulty = root.difficulty;
+  const d = DIFFICULTIES[root.difficulty];
+  const inc = income(r, board);
+  for (let k = 0; k < 5; k++) {
+    const g = Math.round((k === F ? inc.total[k] : inc.gross[k]) * (inc.total[k] > 0 || k !== F ? d.rival : 1));
+    r.stock[k] += g;
+    r.earned[k] += Math.max(0, g);
+  }
+  if (r.stock[F] < 0) {
+    const k = r.settlements.reduce((a, x, j) => (x.pop > r.settlements[a].pop ? j : a), 0);
+    if (r.settlements[k].pop > 1) r.settlements[k].pop -= 1;
+    r.stock[F] = 0;
+  }
+  // Rivals start annexing once they are established, sooner when the player has angered them.
+  const angry = (r.mood | 0) > 0;
+  const annexing = root.turn >= (r.persona === "expansionist" ? 8 : 12) - (angry ? 4 : 0) && (r.truce | 0) < root.turn && (root.truce | 0) < root.turn || false;
+  aiActions(r, board, { claims: PERSONA_CLAIMS[r.persona] || 2, persona: r.persona, annexing: annexing && (angry || rand(root) < 0.5) });
+}
+
 // --- turns -----------------------------------------------------------------------------------------------------------
 
+const rivalWin = (r) => (r.territory.length >= VICTORY.frontier ? "frontier" : "growth");
 export function victoryOf(s) {
   if (s.territory.length >= VICTORY.frontier) return "frontier";
   if (s.advances.length >= ADVANCES.length) return "knowledge";
@@ -604,9 +967,23 @@ export function victoryProgress(s) {
   };
 }
 
+/** Every colony ranked by score (player fid 0 included). */
+export function standings(s) {
+  return factions(s).map((f) => ({ fid: fidOf(f), score: score(f).raw, land: f.territory.length, pop: totalPop(f), settlements: f.settlements.length }))
+    .sort((a, b) => b.score - a.score || a.fid - b.fid);
+}
+
+/** Free border growth: every 4 turns each settlement takes its best free tile nearby. */
+function growBorders(f, board) {
+  let n = 0;
+  for (const st of f.settlements) if ((f.turn - st.t) % 4 === 3) n += freeClaims(f, board, 1, st.cell);
+  return n;
+}
+
 export function endTurn(s, board) {
   const b = busy(s);
   if (b) return b;
+  const before = s.territory.length;
   const r = income(s, board), inc = r.total;
   for (let k = 0; k < 5; k++) { s.stock[k] += inc[k]; s.earned[k] += r.gross[k]; }
   s.last = inc;
@@ -618,18 +995,27 @@ export function endTurn(s, board) {
     log(s, "log.starve", { set: k });
   }
   for (const c of Object.keys(s.scorched)) if (s.scorched[c] < s.turn + 1) delete s.scorched[c];
+  const grown = growBorders(s, board);
+  const lostBefore = s.territory.length;
+  for (const rv of s.rivals || []) { rivalTurn(s, board, rv); growBorders(rv, board); }
+  const lost = Math.max(0, lostBefore - s.territory.length);
+  const charter = checkCharter(s, board);
   s.turn += 1;
+  if (!s.charter && !s.offer) s.offer = charterOffer(s, board);
   const v = victoryOf(s);
-  if (v || s.turn > s.maxTurns) {
-    s.over = { victory: v || "time", turn: Math.min(s.turn - 1, s.maxTurns) };
+  // Rivals win only in ways the map shows: the land race (Frontier) or population (Growth).
+  const rv = (s.rivals || []).find((x) => ["frontier", "growth"].includes(victoryOf(x)));
+  if (v || rv || s.turn > s.maxTurns) {
+    s.over = rv && !v ? { victory: "rival", fid: rv.fid, kind: rivalWin(rv), turn: s.turn - 1 } : { victory: v || "time", turn: Math.min(s.turn - 1, s.maxTurns) };
     const sc = score(s);
     s.over.score = sc.total;
-    s.over.medal = sc.medal;
-    log(s, v ? "log.victory" : "log.timeUp", { victory: v || "time", score: sc.total });
-    return { ok: true, income: inc, over: s.over };
+    s.over.medal = s.over.victory === "rival" ? null : sc.medal;
+    s.over.rank = standings(s).findIndex((x) => x.fid === 0) + 1;
+    log(s, s.over.victory === "rival" ? "log.defeat" : v ? "log.victory" : "log.timeUp", { victory: s.over.victory, score: sc.total, fid: s.over.fid });
+    return { ok: true, income: inc, over: s.over, grown, lost, charter };
   }
   const event = rollEvent(s, board);
-  return { ok: true, income: inc, event };
+  return { ok: true, income: inc, event, grown, lost, charter, claimed: s.territory.length - before };
 }
 
 // --- save / load -----------------------------------------------------------------------------------------------------
@@ -642,12 +1028,14 @@ export function serialize(s) {
 export function deserialize(text, board) {
   try {
     const s = JSON.parse(text);
-    if (!s || s.v !== 1 || !Array.isArray(s.territory) || !Array.isArray(s.settlements) || !s.settlements.length) return null;
-    if (!DIFFICULTIES[s.difficulty]) return null;
-    if (s.territory.some((c) => !(c >= 0 && c < board.size) || !board.land[c])) return null;
-    if (s.settlements.some((x) => !board.land[x.cell])) return null;
-    if (!Array.isArray(s.stock) || s.stock.length !== 5) return null;
-    return s;
+    if (!s || s.v !== 2 || !Array.isArray(s.territory) || !Array.isArray(s.settlements) || !s.settlements.length) return null;
+    if (!DIFFICULTIES[s.difficulty] || !Array.isArray(s.rivals)) return null;
+    for (const f of [s, ...s.rivals]) {
+      if (f.territory.some((c) => !(c >= 0 && c < board.size) || !board.land[c])) return null;
+      if (f.settlements.some((x) => !board.land[x.cell])) return null;
+      if (!Array.isArray(f.stock) || f.stock.length !== 5) return null;
+    }
+    return attach(s);
   } catch {
     return null;
   }

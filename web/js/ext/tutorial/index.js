@@ -60,10 +60,12 @@ const EXPLORE = [
 const COACH = [
   { id: "pick", sel: ".gm-cities", done: (g) => !!g },
   { id: "yields", sel: ".gm-yields", manual: true },
+  { id: "charter", sel: ".gm-charter", done: (g) => !!g.charter || (g.charters | 0) > 0 },
   { id: "claim", sel: ".gm-acts, .gm-tile", done: (g, m) => g.territory.length > (m.territory0 ?? g.territory.length) },
   { id: "end", sel: ".gm-end", done: (g) => g.turn > 1 },
   { id: "research", sel: ".gm-advs", done: (g) => g.advances.length > 0, manual: true },
   { id: "found", sel: ".gm-sets", done: (g) => g.settlements.length > 1, manual: true },
+  { id: "rivals", sel: ".gm-rivals", manual: true },
   { id: "win", sel: ".gm-prog", manual: true },
 ];
 
@@ -215,7 +217,8 @@ export async function install(app) {
   let coach = null; // { step, timer }
 
   function currentStep(g) {
-    if (g?.pending && !mem.seen.includes("event")) return { id: "event", sel: ".gm-event", manual: true };
+    if (g?.pending?.kind === "choice" && !mem.seen.includes("choice")) return { id: "choice", sel: ".gm-event", manual: true };
+    if (g?.pending && g.pending.kind !== "choice" && !mem.seen.includes("event")) return { id: "event", sel: ".gm-event", manual: true };
     if (!g) return mem.seen.includes("pick") && mem.seen.length >= COACH.length ? null : COACH[0];
     if (mem.territory0 == null) { mem.territory0 = g.territory.length; saveMem(); }
     // Steps can be done in any order: mark every finished one first, then show the first left.
@@ -229,6 +232,7 @@ export async function install(app) {
     if (!coach) return;
     if (app.mode !== "game") return stopCoach();
     const g = app.game?.state || null;
+    if (g?.over || document.querySelector(".gm-modal")) { if (card.isConnected) hide(); coach.step = null; return; }
     const s = currentStep(g);
     if (!s) { stopCoach(); return; }
     const target = find(s.sel);

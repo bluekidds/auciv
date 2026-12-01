@@ -9,6 +9,7 @@
 import "./strings.js";
 import * as R from "./rules.js";
 import { createOverlays } from "./overlay.js";
+import { createJuice } from "./juice.js";
 import { t, dataName, isZh } from "../../i18n.js";
 import { icon } from "../../ui/icon.js";
 import { esc } from "../../format.js";
@@ -60,6 +61,8 @@ export async function install(app) {
   };
 
   const overlays = createOverlays(app, () => (app.mode === MODE ? { ...ui, board } : null));
+  let fx = null;
+  const juice = () => (fx ||= createJuice(app, getBoard()));
 
   // --- names and formatting --------------------------------------------------------------------------------------
   const yIcon = (k, size = 15) => {
@@ -76,6 +79,13 @@ export async function install(app) {
     return ref.d ? t("game.ordinal", { name: n, n: ref.d }) : n;
   }
   const setName = (k) => nameOf(ui.game?.settlements[k]?.name);
+  const rivalOf = (fid) => (fid ? ui.game?.rivals?.[fid - 1] : null);
+  const rivalName = (fid) => {
+    const r = rivalOf(fid);
+    return r ? t("game.rival.name", { city: dataName(cityById.get(r.start)) || r.start }) : t("game.you");
+  };
+  const rivalColor = (fid) => rivalOf(fid)?.color || "#f2cf6b";
+  const traitText = (abbr) => (abbr && R.TRAITS[abbr] ? `${t(`game.trait.${abbr}`)} · ${t(`game.trait.${abbr}.d`)}` : "");
   const resItem = (ri) => board?.resources.items[ri];
   const resType = (it) => board?.resources.types.find((x) => x.id === it?.type);
   function resName(ri) {
@@ -99,6 +109,10 @@ export async function install(app) {
       else if (k === "kind") v[k] = t(`game.hz.${x}`);
       else if (k === "victory") v[k] = t(`game.vic.${x}`);
       else if (k === "gain") v[k] = yieldList(x);
+      else if (k === "fid") v[k] = rivalName(x);
+      else if (k === "name") v[k] = nameOf(x);
+      else if (k === "id") v[k] = t(e.k === "log.choice" ? `game.ch.${x}` : `game.cht.${x}`);
+      else if (k === "opt") v[k] = t(`game.ch.${e.v.id}.${x}`, { set: setName(e.v.set), rival: rivalName(e.v.fid) });
       else v[k] = x;
     }
     if (e.k.startsWith("log.resolved")) {
@@ -130,7 +144,7 @@ export async function install(app) {
     } else {
       ui.worked = R.income(g, board).worked;
       const terr = new Set(g.territory), fr = new Set();
-      for (const c of g.territory) for (const n of R.neighbours(board.grid, c)) if (!terr.has(n) && board.land[n]) fr.add(n);
+      for (const c of g.territory) for (const n of R.neighbours(board.grid, c)) if (!terr.has(n) && board.land[n] && R.ownerOf(g, n) == null) fr.add(n);
       ui.frontier = [...fr];
     }
     app.requestDraw();
@@ -179,6 +193,8 @@ export async function install(app) {
         <input type="search" class="gm-filter" placeholder="${esc(t("game.searchCity"))}" value="${esc(ui.filter)}" aria-label="${esc(t("game.searchCity"))}">
         <div class="gm-cities" role="listbox"></div>
         <p class="gm-hint">${esc(t("game.pickHint"))}</p>
+        ${pc && R.TRAITS[R.stateOf(pc)] ? `<p class="gm-trait-d"><b>${esc(t(`game.trait.${R.stateOf(pc)}`))}</b> · ${esc(t(`game.trait.${R.stateOf(pc)}.d`))}</p>` : ""}
+        <p class="gm-hint">${esc(t("game.rivalsIntro", { n: R.DIFFICULTIES[ui.difficulty].rivals }))}</p>
         <h3>${esc(t("game.difficulty"))}</h3>
         <div class="gm-diffs">${diffs}</div>
         <button type="button" class="gm-btn gm-primary gm-wide" data-act="begin" ${pc ? "" : "disabled"}>${esc(t("game.begin", { place: pc ? dataName(pc) : "…" }))}</button>
@@ -217,13 +233,16 @@ export async function install(app) {
       <div class="gm-hud">
         <div class="gm-head"><div class="gm-kicker">${FLAG_SVG}</div>
           <div class="gm-titles"><h2>${esc(t("game.title"))}</h2>
-            <div class="gm-sub">${esc(t("game.turn", { turn: Math.min(g.turn, g.maxTurns), max: g.maxTurns }))} · ${esc(t(`game.diff.${g.difficulty}`))} · <b>${esc(t("game.score", { n: sc.total }))}</b></div></div>
+            <div class="gm-sub">${esc(t("game.turn", { turn: Math.min(g.turn, g.maxTurns), max: g.maxTurns }))} · ${esc(t(`game.diff.${g.difficulty}`))} · <b>${esc(t("game.score", { n: sc.total }))}</b></div>
+            ${g.trait ? `<div class="gm-trait" title="${esc(traitText(g.trait))}">${esc(t(`game.trait.${g.trait}`))}</div>` : ""}</div>
           <button type="button" class="btn btn-icon gm-x" data-act="quit" aria-label="${esc(t("game.close"))}">✕</button></div>
         <div class="gm-yields">${yields}</div>
         ${g.pending ? eventHtml(g.pending) : ""}
+        ${charterHtml()}
         ${tileHtml()}
         ${settlementsHtml(inc)}
         ${advancesHtml()}
+        ${rivalsHtml()}
         ${progressHtml()}
         ${logHtml()}
         <div class="gm-foot">
@@ -238,7 +257,77 @@ export async function install(app) {
       </div>`;
   }
 
+  function choiceHtml(e) {
+    const g = ui.game;
+    const fx = (o) => {
+      const parts = [];
+      if (o.cost?.some(Boolean)) parts.push(yieldList(o.cost, "−"));
+      if (o.gain?.some(Boolean)) parts.push(yieldList(o.gain));
+      if (o.pop) parts.push(t("game.fx.pop", { n: o.pop }));
+      if (o.claims) parts.push(t("game.fx.claims", { n: o.claims }));
+      if (o.reveal) parts.push(t("game.fx.reveal", { n: o.reveal }));
+      if (o.perk) parts.push(t(`game.fx.perk.${o.perk}`));
+      if (o.truce) parts.push(t("game.fx.truce", { n: o.truce }));
+      if (o.seize) parts.push(t("game.fx.seize", { n: o.seize }));
+      return parts.join(isZh() ? "；" : "; ");
+    };
+    const v = { set: setName(e.set), rival: e.fid ? rivalName(e.fid) : "" };
+    return `<section class="gm-event gm-ev-choice gm-ch-${esc(e.id)}" aria-live="polite">
+      <div class="gm-ev-art" aria-hidden="true">${t(`game.ch.${e.id}.icon`)}</div>
+      <h3>${esc(t(`game.ch.${e.id}`))}</h3>
+      <p>${esc(t(`game.ch.${e.id}.d`, v))}</p>
+      <div class="gm-choices">${e.opts.map((o) => {
+        const ok = (o.cost || []).every((n, k) => !n || g.stock[k] >= n);
+        return `<button type="button" class="gm-btn gm-choice${o.id === "a" ? " gm-primary" : ""}" data-act="choose" data-id="${o.id}" ${ok ? "" : "disabled"}>
+          <b>${esc(t(`game.ch.${e.id}.${o.id}`, v))}</b><small>${esc(fx(o))}${ok ? "" : ` · ${esc(t("game.cantAfford"))}`}</small></button>`;
+      }).join("")}</div></section>`;
+  }
+
+  function charterHtml() {
+    const g = ui.game;
+    if (g.over) return "";
+    if (g.charter) {
+      const p = R.charterProgress(g, board);
+      const c = g.charter;
+      return `<section class="gm-sec gm-charter"><h3>${esc(t("game.charter"))}</h3>
+        <div class="gm-cht"><b>${esc(t(`game.cht.${c.id}`))}</b><span class="gm-due${p.left <= 1 ? " soon" : ""}">${esc(t("game.charter.due", { n: Math.max(0, p.left) + 1 }))}</span></div>
+        <p class="gm-hint">${esc(t(`game.cht.${c.id}.d`, { n: c.target, rival: rivalName(leadRival()) }))}</p>
+        <div class="gm-pv"><span>${p.cur} / ${c.target}</span><i><b style="width:${Math.round(p.frac * 100)}%"></b></i><small>${Math.round(p.frac * 100)}%</small></div>
+        <p class="gm-reward">${esc(t("game.charter.reward", { list: yieldList(c.reward) }))}</p></section>`;
+    }
+    if (!g.offer?.length) return "";
+    return `<section class="gm-sec gm-charter gm-offer"><h3>${esc(t("game.charter.offer"))}</h3>
+      <p class="gm-hint">${esc(t("game.charter.offerD", { n: R.CHARTER_TURNS }))}</p>
+      <div class="gm-choices">${g.offer.map((c, i) => `<button type="button" class="gm-btn gm-choice" data-act="charter" data-k="${i}">
+        <b>${esc(t(`game.cht.${c.id}`))}</b><small>${esc(t(`game.cht.${c.id}.d`, { n: c.target, rival: rivalName(leadRival()) }))}</small>
+        <small class="gm-reward">${esc(t("game.charter.reward", { list: yieldList(c.reward) }))}</small></button>`).join("")}</div></section>`;
+  }
+  const leadRival = () => {
+    const rs = ui.game?.rivals || [];
+    return rs.length ? rs.reduce((a, r) => (r.territory.length > a.territory.length ? r : a)).fid : 0;
+  };
+
+  function rivalsHtml() {
+    const g = ui.game;
+    if (!g.rivals?.length) return "";
+    const st = R.standings(g);
+    const top = Math.max(...st.map((x) => x.score), 1);
+    return `<section class="gm-sec gm-rivals"><h3>${esc(t("game.rivals"))}</h3><ol class="gm-stand">
+      ${st.map((x, i) => {
+        const r = rivalOf(x.fid), me = x.fid === 0;
+        const danger = !me && (x.land >= R.VICTORY.frontier * 0.75 || x.pop >= R.VICTORY.growth * 0.75);
+        const goto = me ? g.settlements[0].cell : r.settlements[0]?.cell;
+        return `<li class="${me ? "me" : ""}${danger ? " danger" : ""}"><button type="button" class="gm-rv" data-act="goto" data-cell="${goto}">
+          <span class="gm-rk">${i + 1}</span><span class="gm-dot" style="background:${esc(rivalColor(x.fid))}"></span>
+          <span class="gm-rn">${esc(me ? t("game.you") : rivalName(x.fid))}${!me && r?.mood > 0 ? ` <em title="${esc(t("game.hostile"))}">⚔</em>` : ""}${!me && (r?.truce | 0) >= g.turn ? ` <em title="${esc(t("game.truce"))}">🕊</em>` : ""}</span>
+          <span class="gm-rs">${esc(t("game.rv.stats", { land: x.land, pop: x.pop }))}</span>
+          <i><b style="width:${Math.round((x.score / top) * 100)}%;background:${esc(rivalColor(x.fid))}"></b></i></button>
+          ${danger ? `<small class="gm-warn">${esc(t("game.rv.danger", { n: x.land >= R.VICTORY.frontier * 0.75 ? `${x.land}/${R.VICTORY.frontier}` : `${x.pop}/${R.VICTORY.growth}` }))}</small>` : ""}</li>`;
+      }).join("")}</ol></section>`;
+  }
+
   function eventHtml(e) {
+    if (e.kind === "choice") return choiceHtml(e);
     const ok = ui.game.stock[2] >= e.cost;
     return `<section class="gm-event gm-ev-${esc(e.kind)}" aria-live="polite">
       <h3>${esc(t(`game.hz.${e.kind}`))}</h3>
@@ -277,6 +366,7 @@ export async function install(app) {
     } else {
       const y = R.tileYields(g, board, c);
       const mine = g.territory.includes(c);
+      const owner = R.ownerOf(g, c);
       const wk = ui.worked?.get(c);
       const ri = board.resAt.get(c);
       const hz = R.HAZARDS.map((h) => {
@@ -288,6 +378,7 @@ export async function install(app) {
         ${ri != null ? `<p class="gm-res">${esc(t("game.resource", { name: resName(ri) }))}${g.revealed.includes(c) && !g.discovered.includes(c) ? ` · <b>${esc(t("game.rich"))}</b>` : ""}</p>` : ""}
         ${R.isScorched(g, c) ? `<p class="gm-warn">${esc(t("game.scorchedUntil", { n: g.scorched[c] + 1 }))}</p>` : ""}
         ${mine ? `<p class="gm-own">${esc(t("game.yours"))} · ${esc(wk != null ? t("game.worked", { set: setName(wk) }) : t("game.unworked"))}</p>` : ""}
+        ${owner ? `<p class="gm-own" style="color:${esc(rivalColor(owner))}">${esc(t("game.ownedBy", { rival: rivalName(owner) }))}</p>` : ""}
         <div class="gm-hzs" title="${esc(t("game.hazards"))}">${hz}</div>
         ${actionsHtml(c, mine)}`;
     }
@@ -297,6 +388,11 @@ export async function install(app) {
 
   function actionsHtml(c, mine) {
     const g = ui.game, out = [];
+    const owner = R.ownerOf(g, c);
+    if (owner) {
+      const a = R.canAnnex(g, board, c);
+      return `<div class="gm-acts">${btn("annex", t("game.annex", { n: a.cost ?? R.annexCost(g) }), a)}<p class="gm-hint">${esc(t("game.annexHint"))}</p></div>`;
+    }
     if (!mine) {
       const a = R.canClaim(g, board, c), b = R.canClaim(g, board, c, true);
       out.push(btn("claim", t("game.claim", { n: a.cost ?? R.claimCost(g) }), a));
@@ -373,10 +469,13 @@ export async function install(app) {
     const sc = R.score(g);
     const v = g.over.victory;
     if (v && v !== "time") app.music?.setMood?.("victory");
-    const title = v === "time" ? t("game.end.title.time") : t("game.end.title.win", { victory: t(`game.vic.${v}`) });
+    if (v === "rival") juice().sound("loss");
+    const title = v === "time" ? t("game.end.title.time") : v === "rival" ? t("game.end.title.rival", { rival: rivalName(g.over.fid), victory: t(`game.vic.${g.over.kind}`) }) : t("game.end.title.win", { victory: t(`game.vic.${v}`) });
+    const standRows = (g.rivals?.length ? R.standings(g) : []).map((x, i) =>
+      `<tr class="${x.fid ? "" : "me"}"><td><span class="gm-dot" style="background:${esc(rivalColor(x.fid))}"></span>${i + 1}. ${esc(x.fid ? rivalName(x.fid) : t("game.you"))}</td><td>${esc(t("game.rv.stats", { land: x.land, pop: x.pop }))}</td></tr>`).join("");
     const counts = {
       land: g.territory.length, people: R.totalPop(g), settlements: g.settlements.length, advances: g.advances.length,
-      projects: g.settlements.reduce((a, x) => a + x.b.length, 0),
+      projects: g.settlements.reduce((a, x) => a + x.b.length, 0), charters: g.charters | 0,
     };
     const rows = Object.entries(sc.parts).filter(([, n]) => n).map(([k, n]) =>
       `<tr><td>${esc(t(`game.part.${k}`, { n: counts[k] ?? "" }))}</td><td>${n}</td></tr>`).join("");
@@ -390,6 +489,7 @@ export async function install(app) {
       <h2>${esc(title)}</h2>
       <p class="gm-sub">${esc(nameOf(g.settlements[0].name))} · ${esc(t("game.end.turn", { n: g.over.turn }))} · ${esc(t(`game.diff.${g.difficulty}`))}</p>
       <div class="gm-final"><small>${esc(t("game.end.score"))}</small><b>${sc.total}</b><span>${esc(t(`game.end.medal.${sc.medal || "none"}`))}</span></div>
+      ${standRows ? `<h3 class="gm-endh">${esc(t("game.end.rank", { n: g.over.rank, total: g.rivals.length + 1 }))}</h3><table class="gm-parts gm-standings">${standRows}</table>` : ""}
       <table class="gm-parts">${rows}${mult !== 1 ? `<tr><td>${esc(t("game.part.mult", { n: mult }))}</td><td>${sc.raw} → ${sc.total}</td></tr>` : ""}</table>
       <div class="gm-row"><button type="button" class="gm-btn gm-primary" data-end="again">${esc(t("game.end.again"))}</button>
         <button type="button" class="gm-btn" data-end="look">${esc(t("game.end.look"))}</button></div></div>`;
@@ -441,6 +541,7 @@ export async function install(app) {
     ui.selected = city.cell;
     ui.preview = null;
     autosave();
+    juice().sound("found");
     flyToCell(city.cell, 20);
     refresh();
   }
@@ -453,25 +554,40 @@ export async function install(app) {
   }
   function endTurn() {
     const g = ui.game;
+    const logLen = g.log.length;
+    const inc = R.income(g, board);
     const r = R.endTurn(g, board);
     if (!r.ok) return after(r);
     autosave();
     refresh();
+    // floating income over each settlement, one yield after another
+    const fxj = juice();
+    g.settlements.forEach((st, k) => {
+      const out = inc.bySettlement[k];
+      if (!out) return;
+      const html = R.YIELDS.map((y, j) => (out[j] > 0 ? `<span style="color:${esc(yieldMeta.get(y)?.color || "#f3dc9c")}">+${out[j]}</span>` : "")).filter(Boolean).join(" ");
+      if (html) fxj.float(st.cell, html, null, 90 * k, { dy: -18 });
+    });
+    // what happened this turn, in the log: charters, rival moves against us
+    const fresh = g.log.slice(logLen);
+    for (const e of fresh) {
+      if (e.k === "log.charter.done") { fxj.sound("charter"); fxj.float(g.settlements[0].cell, `📜 ${t("game.fx.charter")}`, "#fff2c0", 700, { big: true }); app.ui.toast?.(fmtLog(e)); }
+      else if (e.k === "log.charter.fail") app.ui.toast?.(fmtLog(e));
+      else if (e.k === "log.annexed") { fxj.burst(e.v.cell, rivalColor(e.v.fid), 400); fxj.float(e.v.cell, t("game.fx.lost"), rivalColor(e.v.fid), 400); fxj.sound("loss"); app.ui.toast?.(fmtLog(e)); }
+    }
     if (r.over) showEnd();
     else if (g.pending) {
       ui.dock.scrollTop = 0;
       flyToCell(g.pending.cell);
-    } else if (r.event) {
-      const last = g.log[g.log.length - 1];
-      if (last && last.t === g.turn) app.ui.toast?.(fmtLog(last));
-    }
+      fxj.sound(g.pending.kind === "choice" ? "choice" : "event");
+    } else fxj.sound("turn");
   }
 
   function selectCell(cell) {
     const g = ui.game;
     if (!(cell >= 0)) return;
     if (g && cell === ui.selected && !g.territory.includes(cell) && R.canClaim(g, board, cell).ok) {
-      after(R.claim(g, board, cell));
+      if (after(R.claim(g, board, cell))) { juice().burst(cell); juice().sound("claim"); }
       return;
     }
     ui.selected = cell;
@@ -491,13 +607,24 @@ export async function install(app) {
       }
       case "pick": pickCity(cityById.get(id)); break;
       case "begin": begin(); break;
-      case "claim": after(R.claim(g, board, ui.selected)); break;
+      case "claim": if (after(R.claim(g, board, ui.selected))) { juice().burst(ui.selected); juice().sound("claim"); } break;
+      case "annex": {
+        const c = ui.selected;
+        if (after(R.annex(g, board, c))) { juice().burst(c, "#ff8a5c"); juice().float(c, t("game.fx.annexed"), "#ffb08a"); juice().sound("claim"); }
+        break;
+      }
+      case "choose": {
+        const r = R.resolve(g, board, id);
+        if (after(r)) { app.ui.toast?.(fmtLog(g.log[g.log.length - 1])); juice().sound("choice"); }
+        break;
+      }
+      case "charter": if (after(R.takeCharter(g, board, k))) juice().sound("claim"); break;
       case "claimGold": after(R.claim(g, board, ui.selected, { withGold: true })); break;
-      case "found": after(R.found(g, board, ui.selected)); break;
+      case "found": if (after(R.found(g, board, ui.selected))) { juice().burst(ui.selected, "#fff2c0"); juice().float(ui.selected, t("game.fx.founded"), "#fff2c0", 0, { big: true }); juice().sound("found"); } break;
       case "grow": after(R.grow(g, board, k)); break;
       case "build": after(R.build(g, board, k, id)); break;
       case "buy": after(R.build(g, board, k, id, { withGold: true })); break;
-      case "research": after(R.research(g, board, id)); break;
+      case "research": if (after(R.research(g, board, id))) { juice().float(g.settlements[0].cell, `🔬 ${t(`game.adv.${id}`)}`, "#8fd3ff", 0, { big: true }); juice().sound("research"); } break;
       case "respond": case "endure": {
         const r = R.resolve(g, board, act);
         if (after(r)) app.ui.toast?.(fmtLog(g.log[g.log.length - 1]));
@@ -564,6 +691,7 @@ export async function install(app) {
     },
     exit() {
       closeEnd();
+      fx?.clear();
       overlays.show(false);
       app.ui.undock("right");
       ui.dock = null;

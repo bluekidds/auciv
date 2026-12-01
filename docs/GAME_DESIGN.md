@@ -137,3 +137,26 @@ and the `VICTORY` and `MEDALS` constants.
   Load. A save that no longer fits the map data is ignored.
 * **Language**: all strings go through `t()`, in English and zh-Hant. Place names use `dataName()`.
 * **Esc** closes the end screen, then leaves the mode. The game stays saved and **Play** resumes it.
+
+## Founders 2 (2026-12-01): rivals, charters, choices
+
+A playtest found v1 dull: no opposition, the same result for every seed, Gold piling up unused, and no goal shorter
+than the four 30-turn victories. Version 2 (save format `v: 2`) adds:
+
+* **Rival colonies** (`s.rivals`, same shape as the player state): 2 on Easy, 3 otherwise. One starts 8 to 14 hexes
+  away so borders meet mid-game; the others come from a random order of the 14 biggest cities. Personas
+  (expansionist, builder, scholar) set how many tiles they claim. They earn income × `DIFFICULTIES[d].rival`
+  (0.45 / 0.65 / 0.85), spend Gold on projects and land, and annex border tiles once established (sooner when hostile).
+  A rival wins at 100 tiles or 45 citizens, and then the player loses.
+* **Ownership**: a cell belongs to one colony. `annex` takes a rival border tile for 3× the claim cost (not next to
+  their settlement), which makes them hostile.
+* **State traits** from the start city's first state (`TRAITS`).
+* **Choice events** (`CHOICES`): two options with a trade-off instead of automatic boons.
+* **Charters**: pick one of two short goals; meet it within 5 turns for a reward and +15 score.
+* **Free border growth**: each settlement takes its best free nearby tile every 4 turns.
+* Victory thresholds rose (frontier 100, heritage 800, growth 45) and advances cost more, so games last 25 to 30 turns.
+
+Balance check, 32 bot games per row (8 start cities × 4 seeds): with a greedy player on Normal, the average game
+lasts 25.8 turns, the player wins 59% early, and rivals win 22%. With a casual player (2 claims a turn, no Gold
+spending), rivals win 31%. Big starts (Sydney, Canberra) win by turn 17 to 23; remote starts (Alice Springs, Darwin)
+are the hard games.

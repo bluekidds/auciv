@@ -39,6 +39,35 @@ export function createOverlays(app, view) {
       }
       if (!game) return;
       const terr = new Set(game.territory);
+      // rival colonies: tinted land and a border in their colour
+      const hexRGBA = (hex, a) => {
+        const n = parseInt(hex.slice(1), 16);
+        return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+      };
+      for (const r of game.rivals || []) {
+        const rt = new Set(r.territory);
+        ctx.beginPath();
+        for (const c of r.territory) hexPath(ctx, c, 1);
+        ctx.fillStyle = hexRGBA(r.color, 0.26);
+        ctx.fill();
+        ctx.beginPath();
+        for (const c of r.territory) {
+          const x = grid.cx(c), y = grid.cy(c);
+          for (let d = 0; d < 6; d++) {
+            const n = grid.neighbour(c, d);
+            if (n >= 0 && rt.has(n)) continue;
+            ctx.moveTo(x + C[d][0], y + C[d][1]);
+            ctx.lineTo(x + C[(d + 1) % 6][0], y + C[(d + 1) % 6][1]);
+          }
+        }
+        ctx.lineCap = "round";
+        ctx.lineWidth = 4 * px;
+        ctx.strokeStyle = "rgba(10,10,10,.55)";
+        ctx.stroke();
+        ctx.lineWidth = 2.2 * px;
+        ctx.strokeStyle = r.color;
+        ctx.stroke();
+      }
       // fills
       ctx.beginPath();
       for (const c of game.territory) hexPath(ctx, c, 1);
@@ -134,6 +163,22 @@ export function createOverlays(app, view) {
       const r = Math.max(7, Math.min(12, Rpx * 0.42));
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
+      for (const rv of game.rivals || []) for (const st of rv.settlements) {
+        if (!inView(cam, st.cell, 40)) continue;
+        const [x, y0] = cam.toScreen(grid.cx(st.cell), grid.cy(st.cell));
+        const y = y0 + Math.min(Rpx * 0.55, 22), rr = r * 0.9;
+        ctx.beginPath();
+        ctx.moveTo(x, y - rr - 2); ctx.lineTo(x + rr + 2, y); ctx.lineTo(x, y + rr + 2); ctx.lineTo(x - rr - 2, y); ctx.closePath();
+        ctx.fillStyle = "#111";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(x, y - rr); ctx.lineTo(x + rr, y); ctx.lineTo(x, y + rr); ctx.lineTo(x - rr, y); ctx.closePath();
+        ctx.fillStyle = rv.color;
+        ctx.fill();
+        ctx.fillStyle = "#111";
+        ctx.font = `bold ${Math.round(rr * 1.05)}px system-ui, sans-serif`;
+        ctx.fillText(String(st.pop), x, y + 0.5);
+      }
       game.settlements.forEach((st) => {
         if (!inView(cam, st.cell, 40)) return;
         const [x, y0] = cam.toScreen(grid.cx(st.cell), grid.cy(st.cell));
