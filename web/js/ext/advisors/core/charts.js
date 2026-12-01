@@ -269,13 +269,13 @@ export function smallMultiples(host, opts) {
 export function rampLegend({ ramp, domain, fmt = String, label = "", log = false, mid = null }) {
   const stops = ramp.map((c, i) => `${c} ${((i / (ramp.length - 1)) * 100).toFixed(1)}%`).join(",");
   const midTxt = mid != null ? `<span class="mid">${esc(fmt(mid))}</span>` : log ? `<span class="mid">${esc(fmt(Math.sqrt(domain[0] * domain[1])))}</span>` : "";
-  return `<div class="adv-legend ramp">${label ? `<span class="t">${esc(label)}</span>` : ""}
+  return `<div class="adv-legend ramp">${label ? `<span class="t">${esc(tx(label))}</span>` : ""}
     <span class="g" style="background:linear-gradient(90deg,${stops})"></span>
     <span class="ends"><span>${esc(fmt(domain[0]))}</span>${midTxt}<span>${esc(fmt(domain[1]))}</span></span></div>`;
 }
 
 export function swatchLegend(items, label = "") {
-  return `<div class="adv-legend sw">${label ? `<span class="t">${esc(label)}</span>` : ""}${items
+  return `<div class="adv-legend sw">${label ? `<span class="t">${esc(tx(label))}</span>` : ""}${items
     .map((it) => `<span class="it"><i style="background:${esc(it.color)}"></i>${esc(it.label)}</span>`).join("")}</div>`;
 }
 
@@ -289,7 +289,7 @@ export function sizeLegend(values, r, fmt = String, label = "") {
     x += rs[i] * 2 + 26;
     return `<circle cx="${cx.toFixed(1)}" cy="${(H - rs[i] - 2).toFixed(1)}" r="${rs[i].toFixed(1)}"/><text x="${(cx + rs[i] + 3).toFixed(1)}" y="${H - 3}">${esc(fmt(v))}</text>`;
   }).join("");
-  return `<div class="adv-legend size">${label ? `<span class="t">${esc(label)}</span>` : ""}<svg width="${x + 20}" height="${H}" aria-hidden="true">${circles}</svg></div>`;
+  return `<div class="adv-legend size">${label ? `<span class="t">${esc(tx(label))}</span>` : ""}<svg width="${x + 20}" height="${H}" aria-hidden="true">${circles}</svg></div>`;
 }
 
 export { rampColor };

@@ -1,6 +1,7 @@
 // Layout helpers shared by the advisor views: sections, controls, stat tiles, sources and caveats.
 import { esc, el, fin } from "./util.js";
 import { icon } from "../../../ui/icon.js";
+import { dataName } from "../../../i18n.js";
 import { tx } from "../../../i18n/phrases.js";
 
 /** Append a titled section; returns its body element. opts: {title, note, kicker, collapsed, cls} */
@@ -152,9 +153,9 @@ export const frameBtn = () => `<button type="button" class="adv-mini adv-framebt
 export function sourcesHtml(data, ids, caveats = []) {
   const list = [...new Set(ids)].map((id) => data.source(id)).filter(Boolean);
   return `<footer class="adv-sources">
-    ${caveats.length ? `<h4>${tx(`Read with care`)}</h4><ul class="adv-caveats">${caveats.map((c) => `<li>${c}</li>`).join("")}</ul>` : ""}
+    ${caveats.length ? `<h4>${tx(`Read with care`)}</h4><ul class="adv-caveats">${caveats.map((c) => `<li>${tx(c)}</li>`).join("")}</ul>` : ""}
     <h4>${tx(`Sources`)}</h4>
-    <ul>${list.map((s) => `<li><b>${esc(s.title)}</b>, ${esc(s.publisher || "")}${s.vintage ? ` <span class="v">${esc(s.vintage)}</span>` : ""}</li>`).join("")}</ul>
+    <ul>${list.map((s) => `<li><b>${esc(dataName(s, "title"))}</b>, ${esc(s.publisher || "")}${s.vintage ? ` <span class="v">${esc(s.vintage)}</span>` : ""}</li>`).join("")}</ul>
     <button type="button" class="adv-link" data-pedia="Sources">${tx(`All sources, files and checksums in the Almanac`)}</button>
   </footer>`;
 }

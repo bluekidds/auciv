@@ -19,7 +19,7 @@ export function mount(ctx) {
   el.insertAdjacentHTML("beforeend", tiles([
     { label: tx("Residents"), value: count3(n.population), sub: data.vintage },
     { label: tx(`Growth ${yrs.join("–")}`), value: signedPct(n.growth, 2), sub: tx("Census estimates") },
-    { label: tx("Metros & micros"), value: int(metros.rows.length), sub: counties ? `${int(counties.rows.length)} counties` : "" },
+    { label: tx("Metros & micros"), value: int(metros.rows.length), sub: counties ? tx(`${int(counties.rows.length)} counties`) : "" },
   ]));
 
   // --- the map: growth by default, so the map tells the same story as the first chart ---------------------------

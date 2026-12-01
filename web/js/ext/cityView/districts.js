@@ -11,22 +11,24 @@ import { compact, money } from "./fmt.js";
 import { icon } from "../../ui/icon.js";
 import { hasIcon } from "../../icons.js";
 import { tx } from "../../i18n/phrases.js";
+import { dataName, isZh } from "../../i18n.js";
 
 // Icons the district catalog names (d-*) are not drawn yet; until they are, a near icon from the set stands in,
 // and canvas plaques without any icon get the letter in `mark`.
 const FALLBACK = {
   campus: ["y-science", "🎓"], commercial_hub: ["i-finance", "💰"], industrial_zone: ["i-manufacturing", "🏭"],
   harbor: ["i-transportation", "⚓"], theater_square: ["i-arts", "🎭"], entertainment_complex: ["i-accommodation", "🎡"],
-  aerodrome: ["i-transportation", "✈️"], government_plaza: ["i-public_admin", "🏛"], encampment: [null, "⛺"],
+  farmstead: ["i-agriculture", "🌾"], government_plaza: ["i-public_admin", "🏛"],
   aqueduct: ["i-utilities", "💧"],
 };
 const SHORT = {
   campus: tx("Campus"), commercial_hub: tx("Commerce"), industrial_zone: tx("Industry"), harbor: tx("Harbor"), theater_square: tx("Theater"),
-  entertainment_complex: tx("Leisure"), aerodrome: tx("Aerodrome"), government_plaza: tx("Gov. plaza"), encampment: tx("Encampment"),
+  entertainment_complex: tx("Leisure"), farmstead: tx("Farmstead"), government_plaza: tx("Gov. plaza"),
   aqueduct: tx("Aqueduct"),
 };
 const TIER = { garrison: tx("Garrison"), fortress: tx("Fortress") };
 
+const subOf = (c, k) => (isZh() && c.sub_zh?.[k]) || c.sub?.[k];
 const catCache = new WeakMap();
 function catalog(ddata) {
   let m = catCache.get(ddata);
@@ -60,10 +62,10 @@ export function cityDistricts(ddata, mil, id) {
     const c = cat.get(d.id) || {};
     const spec = d.via === "specialty" && d.sub;
     out.push({
-      ...d, name: c.name || d.id, color: c.color || "#5a6a7a", icon: iconFor(d.id, c), emoji: FALLBACK[d.id]?.[1] || "◆",
-      cat: c, subName: d.sub ? c.sub?.[d.sub] || ddata.industries?.[d.sub]?.title || d.sub : null,
+      ...d, name: dataName(c) || d.id, color: c.color || "#5a6a7a", icon: iconFor(d.id, c), emoji: FALLBACK[d.id]?.[1] || "◆",
+      cat: c, subName: d.sub ? subOf(c, d.sub) || ddata.industries?.[d.sub]?.title || d.sub : null,
       // The map plaque: a speciality-qualified district is labelled by that speciality (its own LQ is the reason).
-      short: spec ? c.sub?.[d.sub] || SHORT[d.id] : SHORT[d.id] || c.name || d.id,
+      short: spec ? subOf(c, d.sub) || SHORT[d.id] : isZh() ? dataName(c) : SHORT[d.id] || c.name || d.id,
       mapLq: spec ? d.sub_lq : d.lq,
       military: d.id === "encampment" ? mc : null,
     });
@@ -71,7 +73,7 @@ export function cityDistricts(ddata, mil, id) {
   if (mc && !out.some((d) => d.id === "encampment")) {
     const c = cat.get("encampment") || {};
     out.push({
-      id: "encampment", name: c.name || tx("Encampment"), color: c.color || "#8a4a3a", icon: iconFor("encampment", c), emoji: "⛺",
+      id: "encampment", name: dataName(c) || tx("Encampment"), color: c.color || "#8a4a3a", icon: iconFor("encampment", c), emoji: "⛺",
       cat: c, lq: null, emp: null, short: TIER[mc.tier] || tx("Encampment"), mapLq: null, military: mc, militaryOnly: true,
     });
   }
@@ -111,7 +113,7 @@ function districtCard(d, row, ddata, mil) {
   const nat = ddata?.national || {};
   const c = d.cat || {};
   const lb = !!d.lower_bound;
-  const supTip = lb ? ` BLS withheld part of this in ${d.suppressed} member count${d.suppressed === 1 ? "y" : "ies"}, so it is a lower bound.` : "";
+  const supTip = lb ? ` the ABS withheld part of this in ${d.suppressed} member count${d.suppressed === 1 ? "y" : "ies"}, so it is a lower bound.` : "";
   const facts = [];
   if (d.emp != null) {
     facts.push(`<div><span>${tx(`Jobs`)}</span><b>${ge(lb)}${compact(d.emp)}</b><small>${d.share != null ? `${pct(d.share, 1)} of the metro` : ""}</small></div>`);
@@ -126,7 +128,7 @@ function districtCard(d, row, ddata, mil) {
   if (d.sub && d.subName) {
     // the speciality's own withheld flag (districts.json sub_lower_bound; older files: the top-industries row)
     const slb = d.sub_lower_bound ?? !!(row?.top || []).find((t) => t.naics === d.sub)?.lower_bound;
-    spec = `<p class="cv-dc-sub">${d.via === "specialty" ? "Qualifies through" : tx("Strongest speciality")}: <b>${esc(d.subName)}</b> ${lqTag(d.sub_lq, slb, slb ? `Location quotient: at least ${d.sub_lq.toFixed(2)}× the national share (BLS withheld part of it, so it is a lower bound)` : undefined)}${
+    spec = `<p class="cv-dc-sub">${d.via === "specialty" ? "Qualifies through" : tx("Strongest speciality")}: <b>${esc(d.subName)}</b> ${lqTag(d.sub_lq, slb, slb ? `Location quotient: at least ${d.sub_lq.toFixed(2)}× the national share (the ABS withheld part of it, so it is a lower bound)` : undefined)}${
       d.sub_emp != null ? ` <small>${tx(`${ge(slb)}${compact(d.sub_emp)} jobs`)}</small>` : ""}${
       d.via === "specialty" && d.lq != null ? `<br><small>${tx(`The district's industries as a whole are ${d.lq.toFixed(2)}× the national share; this speciality alone passes the rule.`)}</small>` : ""}</p>`;
   }
@@ -162,7 +164,7 @@ function topTable(row, ddata) {
     ${top.map((t) => {
       const title = ddata.industries?.[t.naics]?.title || `NAICS ${t.naics}`;
       const lb = !!t.lower_bound;
-      return `<div class="cv-top-r" role="row" title="${tx(`${esc(title)} (NAICS ${esc(t.naics)})${lb ? `. Lower bound: BLS withheld it in ${t.suppressed} member count${t.suppressed === 1 ? "y" : "ies"}.` : ""}`)}">
+      return `<div class="cv-top-r" role="row" title="${tx(`${esc(title)} (ANZSIC ${esc(t.naics)})${lb ? `. Lower bound: the ABS withheld it in ${t.suppressed} member count${t.suppressed === 1 ? "y" : "ies"}.` : ""}`)}">
         <span role="cell" class="cv-top-n">${esc(title)}<i style="width:${((Math.log(1 + (t.lq || 0)) / Math.log(1 + max)) * 100).toFixed(1)}%"></i></span>
         <span role="cell">${ge(lb)}${compact(t.emp)}</span>
         <span role="cell"><b>${t.lq != null ? `${ge(lb)}${t.lq.toFixed(1)}` : "–"}</b></span>
@@ -182,11 +184,11 @@ export function districtsHtml(m, ddata, mil) {
   const b = badgeOf(ddata, id);
   let lead;
   if (!row) {
-    lead = `<p class="cv-lead">${tx(`BLS publishes no county employment for ${esc(m.city.name)}'s member counties, so it has no industry districts.`)}</p>`;
+    lead = `<p class="cv-lead">${tx(`The ABS publishes no county employment for ${esc(m.city.name)}'s member counties, so it has no industry districts.`)}</p>`;
   } else {
     const cnt = row.counties ? ` from ${row.counties[0]} of ${row.counties[1]} member count${row.counties[1] === 1 ? "y" : "ies"}` : "";
     lead = `<p class="cv-lead">${b?.district ? `<b class="cv-type-l" style="--tc:${esc(b.color)}">${esc(b.label)}</b> · ${esc(b.text || "")}. ` : ""}${tx(`${
-      int(row.emp)} jobs counted${esc(cnt)}, average pay ${money(row.avg_pay)} (U.S. ${money(ddata.national?.avg_pay)}).`)}</p>`;
+      int(row.emp)} jobs counted${esc(cnt)}, average pay ${money(row.avg_pay)} (Australia ${money(ddata.national?.avg_pay)}).`)}</p>`;
   }
   const cards = list.length
     ? `<div class="cv-dcs">${list.map((d) => districtCard(d, row, ddata, mil)).join("")}</div>`
@@ -202,6 +204,6 @@ export function districtsHtml(m, ddata, mil) {
       <p>${esc(ddata.rule?.text || "")}</p>${milRule}
       <p>${tx(`QCEW counts jobs where the employer is, not where workers live; it leaves out the self-employed, most farm workers, railroads and uniformed military.`)}</p>
     </details>
-    <p class="cv-note">${tx(`${esc(ddata.vintage || "BLS QCEW")}, all ownerships (federal and state only for the Government plaza and Encampment). ×N = location quotient; ≥ = a lower bound (BLS withheld a county's figure).${
+    <p class="cv-note">${tx(`${esc(ddata.vintage || "2021 Census")}, all ownerships (federal and state only for the Government plaza and Encampment). ×N = location quotient; ≥ = a lower bound (the ABS withheld a county's figure).${
       mil && list.some((d) => d.military) ? ` Encampment tier: ${esc(typeof mil.vintage === "object" ? [mil.vintage.installations, mil.vintage.acs].filter(Boolean).join("; ") : mil.vintage || "")}.` : ""}`)}</p>`;
 }

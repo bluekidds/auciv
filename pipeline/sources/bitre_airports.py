@@ -10,7 +10,7 @@ FILE = "yej_pax_web.csv"
 
 
 def parse_pax(lines) -> dict:
-    """{AIRPORT NAME UPPER: {year: {"total", "dom", "int"}}} from the BITRE CSV rows (TOTAL rows skipped)."""
+    """{AIRPORT NAME UPPER: {year: {"total", "out", "dom", "int"}}} from the BITRE CSV rows (TOTAL rows skipped)."""
     out: dict[str, dict] = {}
     for r in csv.DictReader(lines):
         name = (r.get("AIRPORT") or "").strip().upper()
@@ -23,6 +23,7 @@ def parse_pax(lines) -> dict:
             continue
         out.setdefault(name, {})[str(year)] = {
             "total": total,
+            "out": int(r["Pax_Out"]) if (r.get("Pax_Out") or "").isdigit() else None,
             "dom": int(r["Dom_Pax_Total"]) if (r.get("Dom_Pax_Total") or "").isdigit() else None,
             "int": int(r["Int_Pax_Total"]) if (r.get("Int_Pax_Total") or "").isdigit() else None,
         }

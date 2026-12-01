@@ -526,6 +526,7 @@ export async function install(app) {
   }
   function onDockInput(e) {
     if (e.target.classList.contains("gm-filter")) {
+      if (e.type !== "input" || e.target.value === ui.filter) return; // "change" on blur would rebuild the list mid-click
       ui.filter = e.target.value;
       renderCityList();
     } else if (e.target.name === "gm-diff") {

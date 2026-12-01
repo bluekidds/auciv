@@ -11,6 +11,7 @@ import { sparkline, meter, bar } from "./charts.js";
 import { popSeries, rankCount, resourceValue, LAND } from "./model.js";
 import { citizensHtml, mountCitizens } from "./citizens.js";
 import { badgeHtml, cityDistricts, districtsHtml } from "./districts.js";
+import { t } from "../../i18n.js";
 import { tx } from "../../i18n/phrases.js";
 
 const TABS = [
@@ -40,7 +41,7 @@ function rankBadge(rank, of, label, tip) {
 
 function lqBadge(lq) {
   if (lq == null) return "";
-  const tip = `Location quotient: this share is ${lq.toFixed(2)}× the U.S. share`;
+  const tip = tx(`Location quotient: this share is ${lq.toFixed(2)}× the national share`);
   const cls = lq >= 1.25 ? "hi" : lq <= 0.75 ? "lo" : "mid";
   return `<span class="cv-lq ${cls}" title="${esc(tip)}">×${lq.toFixed(1)}</span>`;
 }
@@ -101,7 +102,7 @@ function citizens(m) {
   const series = popSeries(c);
   const ch = series.length >= 2 ? series.at(-1).value / series[0].value - 1 : null;
   // sub: the small line beside the value; by default the U.S. value, left out when there is none.
-  const row = (ic, fb, label, v, us, fmt, better, max, sub = us != null ? `US ${fmt(us)}` : "", tick = us) => `
+  const row = (ic, fb, label, v, us, fmt, better, max, sub = us != null ? `${t("common.natShort")} ${fmt(us)}` : "", tick = us) => `
     <div class="cv-stat">
       <div class="cv-stat-top"><span class="sl">${icon(ic, fb, { size: 14 })}${esc(label)}</span>
         <span class="sv"><b>${v == null ? "–" : fmt(v)}</b>${sub ? `<small>${sub}</small>` : ""}</span></div>
@@ -111,13 +112,12 @@ function citizens(m) {
   const empShare = c.employed != null && c.population > 0 ? c.employed / c.population : null;
   const usEmpShare = n.employed != null && n.population > 0 ? n.employed / n.population : null;
   const empSub = empShare == null ? ""
-    : `${pct(empShare)} of residents${usEmpShare != null ? ` · US ${pct(usEmpShare)}` : ""}`;
+    : tx(`${pct(empShare)} of residents`) + `${usEmpShare != null ? ` · ${t("common.natShort")} ${pct(usEmpShare)}` : ""}`;
   const multi = m.tiles.length > 1;
   const tilesNote = multi
-    ? `${tx(`On the map each metro hex shows`)} <b>${tx(`≈ residents`)}</b> ${tx(`(county population density × hex area, an estimate) and its`)}
-       <b>${tx(`main land use`)}</b> ${tx(`(share of the hex's land)${m.residentsSum > 0
-        ? `. Together the ${m.tiles.length} hexes hold about ${compact(m.residentsSum)} people by that estimate` : ""}.`)}`
-    : `This metro fits inside one map hex (about ${compact(m.hexArea)} km²), shown with its city.`;
+    ? `${tx("On the map each urban area hex shows <b>≈ residents</b> (region population density × hex area, an estimate) and its <b>main land use</b> (share of the hex's land).")}${m.residentsSum > 0
+        ? " " + tx(`Together the ${m.tiles.length} hexes hold about ${compact(m.residentsSum)} people by that estimate.`) : ""}`
+    : tx(`This urban area fits inside one map hex (about ${compact(m.hexArea)} km²), shown with its city.`);
   return `
   <section class="cv-sec" id="cv-citizens" data-sec="citizens" aria-labelledby="cv-h-citizens">
     <h3 id="cv-h-citizens">${icon("pop", "👥", { size: 15 })}${tx(`Citizens`)}</h3>
@@ -216,7 +216,7 @@ function economy(m) {
     <div class="cv-gdp">
       <div><span class="lbl">${tx(`GDP${c.gdp_year ? ` (${c.gdp_year})` : ""}`)}</span><b>${money(c.gdp)}</b>${r.gdp != null ? `<small>${tx(`#${r.gdp} of ${countOf(cities, "gdp")}`)}</small>` : ""}</div>
       <div><span class="lbl">${tx(`GDP per person`)}</span><b>${money(perCap)}</b>${
-        usPerCap ? `<small class="${perCap >= usPerCap ? "good" : "bad"}">${tx(`US ${money(usPerCap)}`)}</small>` : ""}</div>
+        usPerCap ? `<small class="${perCap >= usPerCap ? "good" : "bad"}">${t("common.natShort")} ${money(usPerCap)}</small>` : ""}</div>
       <div><span class="lbl">${tx(`Share of U.S. GDP`)}</span><b>${c.gdp != null && n.gdp ? pct(c.gdp / n.gdp, 2) : "–"}</b><small>${tx(`${pct(c.population / n.population, 2)} of people`)}</small></div>
     </div>
     <h4 class="cv-h4">${tx(`Yields`)} <span class="muted">${tx(`rank among metros`)}</span></h4>
