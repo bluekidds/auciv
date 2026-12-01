@@ -1,19 +1,23 @@
-// Generative ambient score for auciv, synthesised entirely with the Web Audio API (no samples, no libraries).
-// createEngine(ctx, dest, opts) builds the effects chain inside any BaseAudioContext (so it renders live or offline),
-// and returns {schedule(until), stinger(name, when), sections}. A tiny seeded PRNG makes a render reproducible.
+// Classical score for auciv: a small chamber ensemble synthesised entirely with the Web Audio API (no samples, no
+// libraries) playing hand-arranged public-domain repertoire from scores.js, grouped by mood.
 //
-// Structure: three sections (Dawn, Outback, Coast) of 8 bars of 4 beats at 72-84 bpm (about 25-27 s each); the next
-// section is drawn at random (never the same twice running), and every bar re-rolls its pad voicing, click pattern
-// and bird calls, so the piece does not loop audibly. Layers: breathy formant drone with a slow pulse, warm pad
-// chords, sparse wooden clicks, pentatonic bird-like calls, and wind / wave noise.
+// createEngine(ctx, dest, opts) builds the ensemble inside any BaseAudioContext (so it renders live or offline) and
+// returns {schedule(until), setMood(mood, when), nowPlaying(at), stinger(name, when), mood}.
+//
+// Voices: piano (two-stage hammered decay of slightly inharmonic partials, hammer noise, brightness that falls as
+// the note decays; long notes stand in for the sustain pedal), string section (detuned saws, lowpass, slow bow,
+// shared vibrato), solo violin / cello (fewer saws, quicker bow), flute (sines + breath noise, delayed vibrato),
+// oboe (reedy saw through a formant), harpsichord (bright 8'+4' pluck). All share a generated concert-hall reverb.
+//
+// Scheduling: pieces of the current mood rotate in a shuffled order with a few seconds' silence between them; a
+// mood change fades the playing piece out and starts the new mood's first piece with a fade-in (a crossfade). The
+// last two bars of every piece broaden by ~20 % (ritardando), and timings/velocities are humanised a little.
 
-export const SECTIONS = {
-  dawn:    { root: 50, bpm: 72, scale: [0, 2, 4, 7, 9], chords: [[0, 7, 11, 16], [-3, 4, 9, 14], [-5, 2, 7, 11], [0, 7, 9, 16]], wind: 0.5, wave: 0.25, click: 0.35, bird: 0.7, pulse: 0.5, pad: 1 },
-  outback: { root: 45, bpm: 78, scale: [0, 3, 5, 7, 10], chords: [[0, 7, 10, 15], [-2, 5, 10, 14], [3, 7, 12, 15], [0, 5, 10, 17]], wind: 0.8, wave: 0.0, click: 0.8, bird: 0.25, pulse: 1, pad: 0.8 },
-  coast:   { root: 43, bpm: 84, scale: [0, 2, 4, 7, 9], chords: [[0, 7, 9, 14], [5, 9, 12, 16], [-2, 7, 11, 14], [0, 4, 7, 14]], wind: 0.45, wave: 1, click: 0.3, bird: 1, pulse: 0.55, pad: 1 },
-};
-const BARS = 8;
+import { PIECES, MOODS } from "./scores.js";
+
+export { PIECES, MOODS };
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 function prng(seed) {
   let a = seed >>> 0;
@@ -26,201 +30,274 @@ function prng(seed) {
   };
 }
 
-function noiseBuffer(ctx, secs, rnd) {
-  const n = Math.floor(ctx.sampleRate * secs), b = ctx.createBuffer(2, n, ctx.sampleRate);
+function whiteNoise(ctx, secs, rnd) {
+  const n = Math.floor(ctx.sampleRate * secs), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = rnd() * 2 - 1;
+  return b;
+}
+
+/** A concert-hall impulse: a few early reflections, then a diffuse tail that darkens as it decays (RT60 = secs). */
+function hallImpulse(ctx, secs, rnd) {
+  const sr = ctx.sampleRate, n = Math.floor(sr * secs), b = ctx.createBuffer(2, n, sr);
   for (let c = 0; c < 2; c++) {
     const d = b.getChannelData(c);
-    let b0 = 0, b1 = 0, b2 = 0; // pink-ish (Paul Kellet, cheap)
+    let y = 0;
     for (let i = 0; i < n; i++) {
-      const w = rnd() * 2 - 1;
-      b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913;
-      d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.22;
+      const t = i / sr, a = 0.85 - 0.75 * (i / n); // one-pole smoothing: brighter early, darker late
+      y += a * ((rnd() * 2 - 1) - y);
+      d[i] = t < 0.018 ? 0 : y * Math.exp((-6.9 * t) / secs) * Math.min(1, (t - 0.018) / 0.03);
+    }
+    for (let k = 0; k < 7; k++) { // early reflections
+      const i = Math.floor(sr * (0.011 + 0.008 * k + rnd() * 0.01 + c * 0.003));
+      if (i < n) d[i] += (0.5 - k * 0.05) * (rnd() < 0.5 ? -1 : 1);
     }
   }
   return b;
 }
 
-function impulse(ctx, secs, rnd) {
-  const n = Math.floor(ctx.sampleRate * secs), b = ctx.createBuffer(2, n, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) {
-    const d = b.getChannelData(c);
-    for (let i = 0; i < n; i++) d[i] = (rnd() * 2 - 1) * (1 - i / n) ** 2.6;
-  }
-  return b;
-}
-
-export function createEngine(ctx, dest, { seed = 20260101 } = {}) {
+export function createEngine(ctx, dest, { seed = 20260101, mood = "explore" } = {}) {
   const rnd = prng(seed);
-  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const pan = (p) => { if (!ctx.createStereoPanner) return ctx.createGain(); const n = ctx.createStereoPanner(); n.pan.value = p; return n; };
 
-  // --- buses: dry + reverb -> master tone -> out
+  // --- buses: everything -> bus -> (dry + hall reverb) -> gentle tone -> dest
   const bus = ctx.createGain();
-  const rev = ctx.createConvolver();
-  rev.buffer = impulse(ctx, 3.6, rnd);
-  const send = ctx.createGain(); send.gain.value = 0.42;
-  const wet = ctx.createGain(); wet.gain.value = 0.7;
-  bus.connect(send).connect(rev).connect(wet);
-  const tone = ctx.createBiquadFilter(); tone.type = "lowpass"; tone.frequency.value = 9000;
-  bus.connect(tone); wet.connect(tone); tone.connect(dest);
+  const dry = ctx.createGain(); dry.gain.value = 0.8;
+  const rev = ctx.createConvolver(); rev.buffer = hallImpulse(ctx, 2.6, rnd);
+  const send = ctx.createGain(); send.gain.value = 0.38;
+  const wet = ctx.createGain(); wet.gain.value = 1;
+  const tone = ctx.createBiquadFilter(); tone.type = "highshelf"; tone.frequency.value = 6000; tone.gain.value = -3;
+  const low = ctx.createBiquadFilter(); low.type = "highpass"; low.frequency.value = 35;
+  bus.connect(dry).connect(tone); bus.connect(send).connect(rev).connect(wet).connect(tone);
+  tone.connect(low).connect(dest);
 
-  const noise = noiseBuffer(ctx, 6, rnd);
-  const src = (loop = true) => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = loop; return s; };
-  const env = (g, t, a, peak, hold, r) => {
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(peak, t + a);
-    g.gain.setValueAtTime(peak, t + a + hold);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + r);
-  };
-  const pan = (p) => { const n = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(); if (n.pan) n.pan.value = p; return n; };
+  const noise = whiteNoise(ctx, 2, rnd);
+  const noiseSrc = (t, len) => { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.start(t, rnd() * 1.5); s.stop(t + len); return s; };
+  // shared vibrato for the bowed strings (in cents, via detune)
+  const vib = ctx.createOscillator(); vib.frequency.value = 5.3;
+  const vibCents = ctx.createGain(); vibCents.gain.value = 7; vib.connect(vibCents); vib.start(0);
 
-  // --- continuous wind / wave texture for a stretch [t0, t1] with a level per section
-  function texture(t0, t1, S) {
-    const w = src(); w.loopStart = rnd() * 3;
-    const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 500; bp.Q.value = 0.7;
-    const g = ctx.createGain();
-    bp.frequency.setValueAtTime(380, t0); bp.frequency.linearRampToValueAtTime(380 + rnd() * 500, (t0 + t1) / 2);
-    bp.frequency.linearRampToValueAtTime(420, t1);
-    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.05 * S.wind, t0 + 4);
-    g.gain.setValueAtTime(0.05 * S.wind, t1 - 1); g.gain.linearRampToValueAtTime(0.0001, t1 + 4);
-    w.connect(bp).connect(g).connect(bus); w.start(t0, 0); w.stop(t1 + 4.2);
-    if (S.wave > 0) { // waves: low-passed noise swelling every ~7-9 s
-      const o = src(); const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 900;
-      const wg = ctx.createGain(); wg.gain.value = 0.0001;
-      for (let t = t0 + rnd() * 3; t < t1; t += 7 + rnd() * 2.5) {
-        wg.gain.setValueAtTime(0.0001, t);
-        wg.gain.linearRampToValueAtTime(0.11 * S.wave, t + 3);
-        wg.gain.exponentialRampToValueAtTime(0.0001, t + 6.5);
-      }
-      o.connect(lp).connect(wg).connect(bus); o.start(t0, 1.5); o.stop(t1 + 4);
-    }
-  }
-
-  // --- the drone: two detuned saws through vowel-like formant filters, plus breath noise, with a slow pulse
-  function drone(t0, t1, S, beat) {
-    const f0 = mtof(S.root - 24 + 12 * 0), len = t1 - t0 + 6;
-    const out = ctx.createGain(); out.gain.value = 0.0001;
-    out.gain.setValueAtTime(0.0001, t0); out.gain.linearRampToValueAtTime(0.5, t0 + 4);
-    out.gain.setValueAtTime(0.5, t1); out.gain.linearRampToValueAtTime(0.0001, t1 + 5);
-    const vib = ctx.createOscillator(); vib.frequency.value = 4.6;
-    const vg = ctx.createGain(); vg.gain.value = 1.6; vib.connect(vg);
-    const formants = [[520, 5, 1], [1150, 7, 0.55], [2500, 9, 0.25]];
-    const mix = ctx.createGain(); mix.gain.value = 0.55;
-    for (const [f, q, a] of formants) {
-      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f; bp.Q.value = q;
-      const g = ctx.createGain(); g.gain.value = a;
-      mix.connect(bp).connect(g).connect(out);
-    }
-    for (const det of [-6, 5]) {
-      const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = f0; o.detune.value = det;
-      vg.connect(o.detune); o.connect(mix); o.start(t0); o.stop(t0 + len);
-    }
-    const sub = ctx.createOscillator(); sub.type = "sine"; sub.frequency.value = f0;
-    const sg = ctx.createGain(); sg.gain.value = 0.25; sub.connect(sg).connect(out); sub.start(t0); sub.stop(t0 + len);
-    vib.start(t0); vib.stop(t0 + len);
-    const br = src(); const bb = ctx.createBiquadFilter(); bb.type = "bandpass"; bb.frequency.value = 900; bb.Q.value = 1.4;
-    const bg = ctx.createGain(); bg.gain.value = 0.12; br.connect(bb).connect(bg).connect(out); br.start(t0, 0); br.stop(t0 + len);
-    // slow breathing pulse: a gain stage dipping on every other beat
-    const pulse = ctx.createGain(); pulse.gain.value = 1; out.connect(pulse).connect(bus);
-    const depth = 0.35 + 0.35 * S.pulse;
-    for (let t = t0; t < t1; t += beat * 2) {
-      pulse.gain.setValueAtTime(1, t);
-      pulse.gain.linearRampToValueAtTime(1 - depth, t + beat * 0.9);
-      pulse.gain.linearRampToValueAtTime(1, t + beat * 2);
-    }
-  }
-
-  function pad(t, dur, notes, S) {
-    const g = ctx.createGain(); const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1400; lp.Q.value = 0.3;
-    env(g, t, dur * 0.35, 0.05 * S.pad, dur * 0.25, dur * 0.45 + 1.5);
-    lp.frequency.setValueAtTime(700, t); lp.frequency.linearRampToValueAtTime(1800, t + dur * 0.6);
-    notes.forEach((m, i) => {
-      for (const det of [-8, 8]) {
-        const o = ctx.createOscillator(); o.type = i % 2 ? "triangle" : "sawtooth"; o.frequency.value = mtof(m); o.detune.value = det;
-        const p = pan((i - 1.5) * 0.35); o.connect(lp); o.start(t); o.stop(t + dur * 1.2 + 2);
+  // --- voices ------------------------------------------------------------------------------------------------
+  function piano(t, len, m, v, out) {
+    const f = mtof(m), rel = t + len;
+    const tau0 = clamp(2.2 * (261.6 / f) ** 0.6, 0.35, 5.5); // lower notes ring longer
+    const env = ctx.createGain(), lp = ctx.createBiquadFilter();
+    lp.type = "lowpass"; lp.Q.value = 0.5;
+    lp.frequency.setValueAtTime(Math.min(15000, f * (3 + 12 * v)), t);
+    lp.frequency.setTargetAtTime(Math.min(9000, f * 2.2 + 400), t + 0.01, 0.5);
+    const pk = 0.3 * v;
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(pk, t + 0.004);
+    env.gain.setTargetAtTime(pk * 0.5, t + 0.005, 0.3); // prompt sound, then the slower aftersound
+    env.gain.setTargetAtTime(0, rel, 0.09); // damper
+    const stop = Math.min(rel + 0.6, t + tau0 * 5 + 0.1);
+    const B = 0.00035 * (f / 261.6) ** 0.5, amps = [1, 0.5, 0.3, 0.18, 0.11, 0.07, 0.04];
+    amps.forEach((a, k) => {
+      const n = k + 1, fn = f * n * Math.sqrt(1 + B * n * n);
+      if (fn > 14000) return;
+      for (const det of n === 1 ? [-1.2, 1.2] : [0]) {
+        const o = ctx.createOscillator(); o.frequency.value = fn; o.detune.value = det;
+        const g = ctx.createGain(); const aa = n === 1 ? a * 0.6 : a * (0.6 + 0.6 * v);
+        g.gain.setValueAtTime(aa, t); g.gain.setTargetAtTime(0, t + 0.004, tau0 / (1 + 0.45 * k));
+        o.connect(g).connect(lp); o.start(t); o.stop(stop);
       }
     });
-    lp.connect(g).connect(bus);
+    lp.connect(env).connect(out);
+    // hammer thump
+    const h = noiseSrc(t, 0.05), hb = ctx.createBiquadFilter(), hg = ctx.createGain();
+    hb.type = "bandpass"; hb.frequency.value = Math.min(6000, f * 3 + 800); hb.Q.value = 1.2;
+    hg.gain.setValueAtTime(0.05 * v, t); hg.gain.setTargetAtTime(0, t + 0.002, 0.007);
+    h.connect(hb).connect(hg).connect(out);
   }
 
-  function click(t, S, accent) {
-    const f = mtof(S.root + 24 + pick([0, 3, 7, 12]) ) * (accent ? 1 : 0.8);
-    const o = ctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.03);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(accent ? 0.2 : 0.12, t + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
-    const n = src(false); const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f * 2; bp.Q.value = 6;
-    const ng = ctx.createGain(); ng.gain.setValueAtTime(0.35, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
-    const p = pan(rnd() * 1.2 - 0.6);
-    o.connect(g).connect(p); n.connect(bp).connect(ng).connect(p); p.connect(bus);
-    o.start(t); o.stop(t + 0.16); n.start(t, rnd() * 4); n.stop(t + 0.05);
-  }
-
-  function bird(t, S) {
-    const n = 2 + Math.floor(rnd() * 4), p = pan(rnd() * 1.6 - 0.8), base = S.root + 36 + pick([0, 12]);
-    p.connect(bus);
-    let tt = t; let step = Math.floor(rnd() * 5);
-    for (let i = 0; i < n; i++) {
-      step = Math.max(0, Math.min(9, step + pick([-2, -1, 1, 2, 3])));
-      const m = base + S.scale[step % 5] + 12 * Math.floor(step / 5) - 12, f = mtof(m), d = 0.12 + rnd() * 0.16;
-      const o = ctx.createOscillator(); o.type = "sine"; o.frequency.setValueAtTime(f * 0.94, tt); o.frequency.exponentialRampToValueAtTime(f * (1.02 + rnd() * 0.05), tt + d * 0.7);
-      const v = ctx.createOscillator(); v.frequency.value = 22 + rnd() * 10; const vgn = ctx.createGain(); vgn.gain.value = f * 0.012; v.connect(vgn).connect(o.frequency);
-      const g = ctx.createGain(); env(g, tt, 0.015, 0.045, d * 0.4, d * 0.8);
-      o.connect(g).connect(p); o.start(tt); o.stop(tt + d * 1.4 + 0.1); v.start(tt); v.stop(tt + d * 1.4 + 0.1);
-      tt += d + 0.04 + rnd() * 0.1;
-    }
-  }
-
-  // --- the scheduler: lays out sections bar by bar until `until`
-  let cursor = 0, last = null, secIdx = -1, barsDone = 0, cur = null, beat = 60 / 72;
-  function nextSection(t) {
-    const names = Object.keys(SECTIONS).filter((n) => n !== last);
-    last = secIdx < 0 ? "dawn" : pick(names); cur = SECTIONS[last]; secIdx++; barsDone = 0;
-    beat = 60 / cur.bpm;
-    const t1 = t + BARS * 4 * beat;
-    texture(t, t1, cur); drone(t, t1, cur, beat);
-  }
-  function schedule(until) {
-    while (cursor < until) {
-      if (!cur || barsDone >= BARS) nextSection(cursor);
-      const S = cur, bar = 4 * beat, t = cursor, ch = S.chords[barsDone % 4];
-      if (barsDone % 2 === 0) pad(t, bar * 2, ch.map((x) => S.root + 12 + x), S);
-      for (let b = 0; b < 4; b++) { // sparse wooden clicks on a loose off-beat grid
-        for (const sub of [0, 0.5]) if (rnd() < S.click * (sub ? 0.22 : 0.3) * (b === 0 && !sub ? 1.5 : 1)) click(t + (b + sub) * beat + (rnd() - 0.5) * 0.02, S, b === 0);
-      }
-      if (rnd() < S.bird * 0.4 && barsDone > 0) bird(t + beat * (0.5 + rnd() * 2.5), S);
-      barsDone++; cursor += bar;
-    }
-  }
-
-  // --- stingers: short, tuneful, in D pentatonic
-  const STING = {
-    turn: [[74, 0, 0.35], [81, 0.09, 0.5]],
-    found: [[78, 0, 0.3], [81, 0.1, 0.3], [86, 0.2, 0.7]],
-    event: [[62, 0, 0.8], [69, 0.02, 0.8], [66, 0.35, 0.9]],
-    victory: [[62, 0, 0.5], [69, 0.18, 0.5], [74, 0.36, 0.5], [78, 0.54, 0.5], [81, 0.72, 1.6], [86, 0.9, 1.8]],
+  const BOW = {
+    strings: { dets: [-10, -3, 4, 11], lvl: 0.11, cut: 3.5, max: 3000, att: 0.4, rel: 0.6 },
+    violin: { dets: [-4, 5], lvl: 0.17, cut: 6, max: 6500, att: 0.06, rel: 0.25 },
+    cello: { dets: [-5, 5], lvl: 0.24, cut: 6, max: 1800, att: 0.05, rel: 0.3 },
   };
-  function stinger(name, when) {
-    const seq = STING[name]; if (!seq) return false;
-    for (const [m, dt, d] of seq) {
-      const t = when + dt, f = mtof(m);
-      for (const [mul, a] of [[1, 0.1], [2.01, 0.03], [3, 0.012]]) {
-        const o = ctx.createOscillator(); o.type = "sine"; o.frequency.value = f * mul;
-        const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-        o.connect(g).connect(bus); o.start(t); o.stop(t + d + 0.05);
-      }
+  function bowed(kind, t, len, m, v, out) {
+    const c = BOW[kind], f = mtof(m);
+    const att = clamp(len * 0.35, 0.012, c.att), rel = t + Math.max(len, att + 0.02);
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 0.7;
+    lp.frequency.setValueAtTime(Math.min(c.max, f * c.cut) * 0.6, t);
+    lp.frequency.linearRampToValueAtTime(Math.min(c.max, f * c.cut), t + att * 1.5);
+    const body = ctx.createBiquadFilter(); body.type = "peaking"; body.frequency.value = 900; body.Q.value = 1.2; body.gain.value = 3;
+    const env = ctx.createGain(), pk = c.lvl * v;
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(pk, t + att);
+    env.gain.setTargetAtTime(pk * 0.85, t + att, Math.max(0.05, len * 0.5)); // bow pressure eases
+    env.gain.setTargetAtTime(0, rel, c.rel / 3);
+    for (const det of c.dets) {
+      const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = det + (rnd() - 0.5) * 3;
+      vibCents.connect(o.detune); o.onended = () => { try { vibCents.disconnect(o.detune); } catch { /* gone */ } };
+      o.connect(lp); o.start(t); o.stop(rel + c.rel + 0.1);
     }
+    lp.connect(body).connect(env).connect(out);
+  }
+
+  function windVoice(kind, t, len, m, v, out) {
+    const f = mtof(m), att = clamp(len * 0.3, 0.02, kind === "flute" ? 0.07 : 0.04), rel = t + Math.max(len, att + 0.02);
+    const env = ctx.createGain(), pk = (kind === "flute" ? 0.32 : 0.2) * v;
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(pk, t + att);
+    env.gain.setTargetAtTime(pk * 0.9, t + att, 0.3); env.gain.setTargetAtTime(0, rel, 0.04);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 4.8 + rnd() * 0.6;
+    const vd = ctx.createGain(); vd.gain.setValueAtTime(0, t); vd.gain.linearRampToValueAtTime(f * 0.006, t + Math.min(0.45, len * 0.8));
+    lfo.connect(vd); lfo.start(t); lfo.stop(rel + 0.25);
+    if (kind === "flute") {
+      for (const [mul, a] of [[1, 1], [2, 0.16], [3, 0.05]]) {
+        const o = ctx.createOscillator(); o.frequency.value = f * mul;
+        const vm = ctx.createGain(); vm.gain.value = mul; vd.connect(vm).connect(o.frequency);
+        const g = ctx.createGain(); g.gain.value = a; o.connect(g).connect(env); o.start(t); o.stop(rel + 0.25);
+      }
+      const n = noiseSrc(t, rel - t + 0.2), bp = ctx.createBiquadFilter(), ng = ctx.createGain();
+      bp.type = "bandpass"; bp.frequency.value = Math.min(9000, f * 2); bp.Q.value = 1.5;
+      ng.gain.setValueAtTime(0.5, t); ng.gain.setTargetAtTime(0.12, t + att, 0.05);
+      n.connect(bp).connect(ng).connect(env);
+    } else {
+      const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; vd.connect(o.frequency);
+      const f1 = ctx.createBiquadFilter(); f1.type = "peaking"; f1.frequency.value = 1150; f1.Q.value = 2; f1.gain.value = 10;
+      const f2 = ctx.createBiquadFilter(); f2.type = "lowpass"; f2.frequency.value = 3800; f2.Q.value = 0.6;
+      const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 500;
+      o.connect(hp).connect(f1).connect(f2).connect(env); o.start(t); o.stop(rel + 0.25);
+    }
+    env.connect(out);
+  }
+
+  function harpsi(t, len, m, v, out) {
+    const f = mtof(m), tau = clamp(0.9 * (261.6 / f) ** 0.5, 0.22, 1.6), rel = t + len;
+    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 150;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = 1.5;
+    lp.frequency.setValueAtTime(Math.min(13000, f * 14), t); lp.frequency.setTargetAtTime(Math.min(8000, f * 4), t + 0.002, 0.12);
+    const env = ctx.createGain(), pk = 0.18 * v;
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(pk, t + 0.002);
+    env.gain.setTargetAtTime(0, t + 0.003, tau); env.gain.setTargetAtTime(0, rel, 0.05);
+    const stop = Math.min(rel + 0.35, t + tau * 5);
+    for (const [mul, det, type, a] of [[1, -3, "sawtooth", 1], [1, 4, "sawtooth", 0.7], [2, 2, "square", 0.25]]) {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = f * mul; o.detune.value = det;
+      const g = ctx.createGain(); g.gain.value = a; o.connect(g).connect(hp); o.start(t); o.stop(stop);
+    }
+    hp.connect(lp).connect(env).connect(out);
+  }
+
+  const PAN = { piano: 0, strings: 0, violin: -0.35, cello: 0.3, flute: 0.3, oboe: 0.22, harpsi: -0.2 };
+  function play(i, t, len, m, v, out) {
+    if (i === "piano") piano(t, len, m, v, out);
+    else if (i === "harpsi") harpsi(t, len, m, v, out);
+    else if (i === "flute" || i === "oboe") windVoice(i, t, len, m, v, out);
+    else bowed(i, t, len, m, v, out);
+  }
+
+  // --- the scheduler -----------------------------------------------------------------------------------------
+  const built = new Map();
+  function eventsOf(p) {
+    if (!built.has(p.id)) {
+      const ev = p.build().sort((a, b) => a.b - b.b);
+      built.set(p.id, { ev, len: Math.max(...ev.map((e) => e.b + e.d)) });
+    }
+    return built.get(p.id);
+  }
+  const order = {};
+  let lastId = null;
+  function nextPiece(md) {
+    let o = order[md];
+    if (!o || o.k >= o.list.length) {
+      const list = PIECES.filter((p) => p.mood === md);
+      for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+      if (list.length > 1 && list[0].id === lastId) list.push(list.shift());
+      o = order[md] = { list, k: 0 };
+    }
+    const p = o.list[o.k++]; lastId = p.id; return p;
+  }
+
+  let cur = null, cursor = 0, fadeNext = false;
+  const history = [];
+  if (!MOODS.includes(mood)) mood = "explore";
+
+  function start(p, t0, fade) {
+    const { ev, len } = eventsOf(p);
+    const spb = 60 / p.bpm, R = 2 * p.meter, from = len - R;
+    const sec = (b) => { const x = Math.max(0, b - from); return spb * (b + (0.4 * x * x) / (2 * R)); };
+    const g = ctx.createGain();
+    if (fade) { g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(p.gain, t0 + 2.5); } else g.gain.value = p.gain;
+    g.connect(bus);
+    const outs = {};
+    const out = (i) => outs[i] || (outs[i] = (() => { const n = pan(PAN[i] || 0); n.connect(g); return n; })());
+    const end = t0 + sec(len);
+    cur = { p, ev, k: 0, t0, sec, g, out, end };
+    history.push({ when: t0, end: end + 1, id: p.id, composer: p.composer, mood: p.mood });
+    if (history.length > 24) history.shift();
+  }
+
+  function schedule(until) {
+    for (let guard = 0; guard < 64; guard++) {
+      if (!cur) {
+        if (cursor >= until) return;
+        start(nextPiece(mood), Math.max(cursor, ctx.currentTime + 0.05), fadeNext);
+        fadeNext = false;
+      }
+      const c = cur;
+      while (c.k < c.ev.length) {
+        const e = c.ev[c.k], t = c.t0 + c.sec(e.b) + (rnd() - 0.5) * 0.012;
+        if (t >= until) return;
+        c.k++;
+        if (t < ctx.currentTime) continue; // fell behind (e.g. a throttled tab): drop rather than pile up
+        const len = c.sec(e.b + e.d) - c.sec(e.b);
+        play(e.i, t, len, e.m, e.v * (0.94 + rnd() * 0.12), c.out(e.i));
+      }
+      cursor = c.end + 2.5 + rnd() * 2.5;
+      cur = null;
+    }
+  }
+
+  /** Switch mood: fade the current piece out and begin the new mood's music ~1.5 s later, fading in. */
+  function setMood(m, when = ctx.currentTime) {
+    if (!MOODS.includes(m) || m === mood) return false;
+    mood = m;
+    if (cur) {
+      const g = cur.g.gain;
+      g.cancelScheduledValues(when); g.setTargetAtTime(0, when, 0.7);
+      const h = history[history.length - 1]; if (h && h.id === cur.p.id) h.end = when + 1.5;
+      cur = null;
+    }
+    cursor = when + 1.5; fadeNext = true;
     return true;
   }
-  return { schedule, stinger, bus, sections: Object.keys(SECTIONS), get section() { return last; } };
+
+  function nowPlaying(at = ctx.currentTime) {
+    for (let k = history.length - 1; k >= 0; k--) {
+      const h = history[k];
+      if (h.when <= at + 0.01) return at < h.end ? h : null;
+    }
+    return null;
+  }
+
+  // --- stingers: short classical cadences / arpeggios in D major ----------------------------------------------
+  const STING = {
+    turn: [["piano", 0, 0.5, [69], 0.38], ["piano", 0.14, 1.1, [74], 0.42]],
+    found: [["harpsi", 0, 0.2, [62], 0.5], ["harpsi", 0.07, 0.2, [66], 0.5], ["harpsi", 0.14, 0.2, [69], 0.5], ["harpsi", 0.21, 0.9, [74, 78], 0.55]],
+    event: [["strings", 0, 0.75, [55, 62, 67, 69], 0.6], ["strings", 0.7, 1.2, [54, 62, 66, 69], 0.6], ["cello", 0, 1.9, [38], 0.45]],
+    victory: [
+      ["piano", 0, 0.5, [62], 0.45], ["piano", 0.12, 0.5, [66], 0.45], ["piano", 0.24, 0.5, [69], 0.45], ["piano", 0.36, 0.7, [74], 0.5],
+      ["strings", 0.5, 0.55, [57, 61, 67, 76], 0.6], ["cello", 0.5, 0.55, [45], 0.5],
+      ["strings", 1.05, 1.8, [57, 62, 66, 74], 0.7], ["cello", 1.05, 1.8, [38], 0.55], ["piano", 1.05, 1.8, [50, 62, 66, 69, 74], 0.5], ["violin", 1.05, 1.6, [78], 0.45],
+    ],
+  };
+  const stingBus = ctx.createGain(); stingBus.gain.value = 1.1; stingBus.connect(bus);
+  function stinger(name, when) {
+    const seq = STING[name]; if (!seq) return false;
+    for (const [i, dt, len, ms, v] of seq) for (const m of ms) play(i, when + dt, len, m, v, stingBus);
+    return true;
+  }
+
+  return { schedule, setMood, nowPlaying, stinger, bus, get mood() { return mood; } };
 }
 
 /** Offline render for tests: returns [left, right] Float32Arrays. */
-export async function renderOffline(seconds, sr = 44100, volume = 0.5) {
+export async function renderOffline(seconds, sr = 44100, volume = 0.5, mood = "explore", seed = 20260101) {
   const ctx = new OfflineAudioContext(2, Math.floor(seconds * sr), sr);
   const out = master(ctx, volume);
-  const e = createEngine(ctx, out.input);
+  const e = createEngine(ctx, out.input, { seed, mood });
   e.schedule(seconds + 1);
   const buf = await ctx.startRendering();
-  return [buf.getChannelData(0), buf.getChannelData(1)];
+  return [buf.getChannelData(0), buf.getChannelData(1), e.nowPlaying(1)];
 }
 
 /** Master chain: gain -> compressor -> soft safety limiter -> destination. */
@@ -228,7 +305,7 @@ export function master(ctx, volume = 0.5) {
   const input = ctx.createGain(); input.gain.value = 1;
   const vol = ctx.createGain(); vol.gain.value = volume;
   const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -20; comp.knee.value = 18; comp.ratio.value = 4; comp.attack.value = 0.03; comp.release.value = 0.4;
+  comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 2.5; comp.attack.value = 0.02; comp.release.value = 0.3;
   const lim = ctx.createDynamicsCompressor();
   lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
   input.connect(comp).connect(vol).connect(lim).connect(ctx.destination);

@@ -372,6 +372,7 @@ export async function install(app) {
     if (!g?.over) return;
     const sc = R.score(g);
     const v = g.over.victory;
+    if (v && v !== "time") app.music?.setMood?.("victory");
     const title = v === "time" ? t("game.end.title.time") : t("game.end.title.win", { victory: t(`game.vic.${v}`) });
     const counts = {
       land: g.territory.length, people: R.totalPop(g), settlements: g.settlements.length, advances: g.advances.length,
@@ -396,7 +397,7 @@ export async function install(app) {
       const b = e.target.closest("[data-end]");
       if (!b && e.target !== el) return;
       closeEnd();
-      if (b?.dataset.end === "again") newGame();
+      if (b?.dataset.end === "again") { newGame(); app.music?.setMood?.("game"); }
     });
     document.body.appendChild(el);
     ui.modal = el;
@@ -556,6 +557,7 @@ export async function install(app) {
       if (ui.game && !(ui.selected >= 0)) ui.selected = ui.game.settlements[0].cell;
       app.panels.close?.();
       openDock();
+      app.music?.setMood?.("game");
       overlays.show(true);
       refresh();
       if (ui.game) flyToCell(ui.selected, 14);
@@ -565,6 +567,7 @@ export async function install(app) {
       overlays.show(false);
       app.ui.undock("right");
       ui.dock = null;
+      app.music?.setMood?.("explore");
     },
     onEscape() {
       return closeEnd();
