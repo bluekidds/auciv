@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>auciv — Australia as a strategy game</title>
+  <meta name="description" content="Australia drawn like a 4X strategy map from real data: hex terrain, cities with yields, lenses and resources, all from public data.">
+  <meta name="theme-color" content="#131e2a">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23120d06'/%3E%3Ccircle cx='32' cy='32' r='29' fill='%23c9a45c'/%3E%3Ccircle cx='32' cy='32' r='24' fill='%232a4d8f'/%3E%3Cpath fill='%23f8f0d8' d='M32 14l4.9 11.3 12.2 1.1-9.3 8.1 2.8 12-10.6-6.4-10.6 6.4 2.8-12-9.3-8.1 12.2-1.1z'/%3E%3C/svg%3E">
+  <!-- Social cards. Crawlers need absolute URLs: if you host your own copy, change https://bluekidds.github.io/auciv/ to its address
+       (og:url, og:image, twitter:image, canonical). og-image.png is a 1200x630 render of the home view. -->
+  <link rel="canonical" href="https://bluekidds.github.io/auciv/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="auciv">
+  <meta property="og:title" content="auciv — Australia as a strategy game">
+  <meta property="og:description" content="Australia drawn like a 4X strategy map: hex terrain, cities with yields, lenses and resources, all from public data (ABS and other Australian sources).">
+  <meta property="og:url" content="https://bluekidds.github.io/auciv/">
+  <meta property="og:image" content="https://bluekidds.github.io/auciv/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Hex map of Australia with city banners, in the style of a strategy game">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="auciv — Australia as a strategy game">
+  <meta name="twitter:description" content="Australia drawn like a 4X strategy map, from public data.">
+  <meta name="twitter:image" content="https://bluekidds.github.io/auciv/og-image.png">
+  <meta name="twitter:image:alt" content="Hex map of Australia with city banners, in the style of a strategy game">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="topbar">
+    <div class="brand" data-i18n-attr="title:topbar.brand"><span class="brand-emblem" aria-hidden="true">★</span><span class="brand-text" data-i18n="topbar.brand">Australia</span></div>
+    <div id="yields" class="yields" data-i18n-attr="aria-label:topbar.yields"></div>
+    <div class="spacer"></div>
+    <div class="search" role="search">
+      <span class="search-ic" aria-hidden="true"></span>
+      <input id="search-input" type="search" data-i18n-attr="placeholder:search.placeholder;aria-label:search.aria" autocomplete="off" spellcheck="false"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results">
+      <kbd class="search-kbd" aria-hidden="true">/</kbd>
+    </div>
+    <div id="turn" class="turn"></div>
+    <div class="tb-buttons">
+      <button id="btn-share" class="btn" aria-haspopup="dialog" aria-expanded="false" data-i18n-attr="aria-label:topbar.shareAria;title:topbar.shareTitle"></button>
+      <button id="btn-help" class="btn btn-icon" data-i18n-attr="aria-label:topbar.helpAria;title:topbar.helpTitle"></button>
+      <button id="btn-pedia" class="btn" data-i18n-attr="aria-label:topbar.pediaAria;title:topbar.pediaTitle"></button>
+      <a id="btn-codex" class="btn" href="wiki/" data-i18n-attr="title:topbar.codexTitle;aria-label:topbar.codexTitle"><span class="lbl" data-i18n="topbar.codex">Codex</span></a>
+      <button id="btn-lang" class="btn btn-lang" data-i18n-attr="aria-label:topbar.langAria;title:topbar.langTitle"></button>
+    </div>
+  </header>
+
+  <canvas id="map" role="img" data-i18n-attr="aria-label:map.aria"></canvas>
+
+  <div id="tooltip" class="tooltip" hidden></div>
+  <aside id="city-panel" class="panel" hidden role="region" data-i18n-attr="aria-label:panel.details"></aside>
+
+  <div id="lens-area">
+    <div id="lens-picker" class="panel lens-picker" hidden role="dialog" data-i18n-attr="aria-label:lens.chooseTitle"></div>
+    <div id="legend" class="panel legend" hidden role="group" data-i18n-attr="aria-label:lens.legendAria"></div>
+    <div id="lens-dock" class="panel lens-dock" role="toolbar" data-i18n-attr="aria-label:lens.dockAria">
+      <button id="btn-res" class="lens-btn res-toggle" aria-pressed="true" data-i18n-attr="aria-label:lens.resAria;title:lens.resTitle" hidden></button>
+      <div id="lens-quick" class="lens-quick"></div>
+      <button id="btn-lenses" class="lens-btn lens-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="lens-picker"></button>
+    </div>
+  </div>
+
+  <div id="minimap-wrap" class="panel"><canvas id="minimap" data-i18n-attr="aria-label:minimap.aria" role="img"></canvas></div>
+  <button id="btn-minimap" class="panel minimap-toggle" aria-pressed="false" aria-controls="minimap-wrap" data-i18n-attr="aria-label:minimap.show"></button>
+
+  <div id="search-results" class="panel search-results" role="listbox" data-i18n-attr="aria-label:search.results" hidden></div>
+  <div id="share-pop" class="panel share-pop" role="dialog" data-i18n-attr="aria-label:share.title" hidden></div>
+  <div id="yield-report" class="panel yield-report" role="dialog" data-i18n-attr="aria-label:report.aria" tabindex="-1" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="announce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <div id="pedia" class="modal" hidden>
+    <div class="modal-card panel" role="dialog" aria-modal="true" data-i18n-attr="aria-label:pedia.title">
+      <button class="close icon-btn" data-close data-i18n-attr="aria-label:pedia.close">✕</button>
+      <nav id="pedia-nav" data-i18n-attr="aria-label:pedia.pages"></nav>
+      <article id="pedia-body"></article>
+    </div>
+  </div>
+
+  <div id="help" class="modal" hidden>
+    <div class="help-card panel" role="dialog" aria-modal="true" aria-labelledby="help-title"></div>
+  </div>
+
+  <div id="loading" data-i18n="app.loading">Surveying the land…</div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

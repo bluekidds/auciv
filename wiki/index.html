@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>auciv Codex · Project wiki</title>
+  <meta name="description" content="The auciv project wiki: decisions, data sources and how the Australian strategy map is built.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23120d06'/%3E%3Ccircle cx='32' cy='32' r='29' fill='%23c9a45c'/%3E%3Ccircle cx='32' cy='32' r='24' fill='%232a4d8f'/%3E%3Cpath fill='%23f8f0d8' d='M14 22h36v4H14zm0 8h36v4H14zm0 8h26v4H14z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="wiki.css">
+</head>
+<body>
+  <header id="topbar">
+    <a class="brand" href="../" data-i18n-title="back">
+      <span class="brand-emblem" aria-hidden="true">★</span><span data-i18n="brand">auciv Codex</span>
+    </a>
+    <div class="spacer"></div>
+    <label class="search">
+      <span class="sr-only" data-i18n="search">Search the wiki</span>
+      <input id="q" type="search" autocomplete="off" data-i18n-ph="search">
+    </label>
+    <button id="lang" class="btn" type="button" aria-label="Language">中文</button>
+    <a class="btn" href="../" data-i18n="play">Back to the map</a>
+    <button id="menu" class="btn btn-icon" type="button" aria-controls="nav" aria-expanded="false" data-i18n-title="pages">☰</button>
+  </header>
+  <nav id="nav" class="panel" aria-label="Wiki pages"></nav>
+  <main id="page" class="panel" tabindex="-1">
+    <p class="muted" data-i18n="loading">Loading…</p>
+  </main>
+  <script type="module" src="wiki.js"></script>
+</body>
+</html>
