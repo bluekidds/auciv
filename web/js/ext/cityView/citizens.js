@@ -192,7 +192,7 @@ export function citizensHtml(m, data) {
     ${great}
     ${unreliable}
     <div class="cv-cz${row0.reliable === false ? " unreliable" : ""}">${rows}</div>
-    <p class="cv-note">${tx(`${esc(data.vintage || "2021 Census")}, . Figures are rounded (largest remainder) so each row adds up; hover or tap a figure for its share. ▲▼ = at least 1.5× or at most 0.67× the national share. Commute counts workers, not all residents.`)}</p>`;
+    <p class="cv-note">${tx(`${esc(data.vintage || "2021 Census")}. Figures are rounded (largest remainder) so each row adds up; hover or tap a figure for its share. ▲▼ = at least 1.5× or at most 0.67× the national share. Commute counts workers, not all residents.`)}</p>`;
 }
 
 /** Paint the figure canvases and wire the read-outs. */

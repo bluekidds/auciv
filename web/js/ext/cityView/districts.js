@@ -63,7 +63,7 @@ export function cityDistricts(ddata, mil, id) {
     const spec = d.via === "specialty" && d.sub;
     out.push({
       ...d, name: dataName(c) || d.id, color: c.color || "#5a6a7a", icon: iconFor(d.id, c), emoji: FALLBACK[d.id]?.[1] || "◆",
-      cat: c, subName: d.sub ? subOf(c, d.sub) || ddata.industries?.[d.sub]?.title || d.sub : null,
+      cat: c, subName: d.sub ? subOf(c, d.sub) || dataName(ddata.industries?.[d.sub], "title") || d.sub : null,
       // The map plaque: a speciality-qualified district is labelled by that speciality (its own LQ is the reason).
       short: spec ? subOf(c, d.sub) || SHORT[d.id] : isZh() ? dataName(c) : SHORT[d.id] || c.name || d.id,
       mapLq: spec ? d.sub_lq : d.lq,
@@ -162,7 +162,7 @@ function topTable(row, ddata) {
   <div class="cv-top" role="table" aria-label="${tx(`Most specialised industries`)}">
     <div class="cv-top-r cv-top-hd" role="row"><span role="columnheader">${tx(`Industry`)}</span><span role="columnheader">${tx(`Jobs`)}</span><span role="columnheader">${tx(`×US`)}</span><span role="columnheader">${tx(`Pay`)}</span><span role="columnheader">${tx(`1 yr`)}</span></div>
     ${top.map((t) => {
-      const title = ddata.industries?.[t.naics]?.title || `NAICS ${t.naics}`;
+      const title = dataName(ddata.industries?.[t.naics], "title") || `ANZSIC ${t.naics}`;
       const lb = !!t.lower_bound;
       return `<div class="cv-top-r" role="row" title="${tx(`${esc(title)} (ANZSIC ${esc(t.naics)})${lb ? `. Lower bound: the ABS withheld it in ${t.suppressed} member count${t.suppressed === 1 ? "y" : "ies"}.` : ""}`)}">
         <span role="cell" class="cv-top-n">${esc(title)}<i style="width:${((Math.log(1 + (t.lq || 0)) / Math.log(1 + max)) * 100).toFixed(1)}%"></i></span>
@@ -184,7 +184,7 @@ export function districtsHtml(m, ddata, mil) {
   const b = badgeOf(ddata, id);
   let lead;
   if (!row) {
-    lead = `<p class="cv-lead">${tx(`The ABS publishes no county employment for ${esc(m.city.name)}'s member counties, so it has no industry districts.`)}</p>`;
+    lead = `<p class="cv-lead">${tx(`No industry employment is published for ${esc(m.city.name)}, so it has no industry districts.`)}</p>`;
   } else {
     const cnt = row.counties ? ` from ${row.counties[0]} of ${row.counties[1]} member count${row.counties[1] === 1 ? "y" : "ies"}` : "";
     lead = `<p class="cv-lead">${b?.district ? `<b class="cv-type-l" style="--tc:${esc(b.color)}">${esc(b.label)}</b> · ${esc(b.text || "")}. ` : ""}${tx(`${
@@ -202,8 +202,8 @@ export function districtsHtml(m, ddata, mil) {
     </div>
     <details class="cv-more cv-rule"><summary>${tx(`How districts are chosen`)}</summary>
       <p>${esc(ddata.rule?.text || "")}</p>${milRule}
-      <p>${tx(`QCEW counts jobs where the employer is, not where workers live; it leaves out the self-employed, most farm workers, railroads and uniformed military.`)}</p>
+      <p>${tx(`The Census counts employed people by where they live, not where the job is.`)}</p>
     </details>
-    <p class="cv-note">${tx(`${esc(ddata.vintage || "2021 Census")}, all ownerships (federal and state only for the Government plaza and Encampment). ×N = location quotient; ≥ = a lower bound (the ABS withheld a county's figure).${
+    <p class="cv-note">${tx(`${esc(ddata.vintage || "2021 Census")}, ×N = location quotient (share of local jobs against the national share).${
       mil && list.some((d) => d.military) ? ` Encampment tier: ${esc(typeof mil.vintage === "object" ? [mil.vintage.installations, mil.vintage.acs].filter(Boolean).join("; ") : mil.vintage || "")}.` : ""}`)}</p>`;
 }
