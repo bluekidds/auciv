@@ -90,7 +90,7 @@ export async function install(app) {
   const fallbackCtx = () => ({
     w: app.w, nation: app.data.nation, states: app.data.states, cities: app.data.cities,
     onClose: () => app.clearSelection(),
-    onPedia: () => app.pedia?.open?.("Yields"),
+    onPedia: () => app.pedia?.open?.(tx("Yields")),
     onState: (idx) => app.selectState(idx, { fly: true }),
     onCity: (c) => app.selectCity(c, { fly: true }),
   });
@@ -130,7 +130,7 @@ export async function install(app) {
         onPeer: (id) => openCityView(app.cityById.get(id)),
         onSite: (s) => flyToSite(s),
         onSiteHover: (s) => layer.focus(s ? s.item.cell ?? -1 : cv.pinned),
-        onPedia: () => app.pedia?.open?.("Yields"),
+        onPedia: () => app.pedia?.open?.(tx("Yields")),
         loadCounties: () => app.loadCounties(),
         loadData: (name) => app.loadData(name),
         onDistricts: (list) => {
@@ -229,7 +229,7 @@ export async function install(app) {
     const b = cv.legend.querySelector(".cv-ml-i");
     if (b) {
       b.setAttribute("aria-expanded", open ? "true" : "false");
-      b.setAttribute("aria-label", open ? "Hide the map key" : "Show the map key");
+      b.setAttribute("aria-label", open ? "Hide the map key" : tx("Show the map key"));
     }
   }
 

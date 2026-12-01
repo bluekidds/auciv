@@ -16,6 +16,8 @@ export function applyStatic(root = document) {
 
 // The language switch: shows the language you would switch to ("中" in English, "EN" in Chinese).
 export function initLangSwitch() {
+  const cx = document.getElementById("btn-codex");
+  if (cx) cx.href = `wiki/?lang=${encodeURIComponent(getLang())}`;
   const b = document.getElementById("btn-lang");
   if (!b) return;
   const other = LANGS.find((l) => l.id !== getLang()) || LANGS[0];

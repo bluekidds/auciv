@@ -93,6 +93,19 @@ uv run python -m pipeline all          # download (cached) → process → build
 
 The first full run downloads about 500 MB into `data/raw/` (not included in the source zip). Later runs reuse the cache.
 
+## Tests
+
+```bash
+python3 -m unittest discover -s tests      # unit tests (stdlib only)
+python3 -m pipeline check                  # validate web/data against the contracts
+node tests/e2e/smoke.mjs                   # browser smoke test
+```
+
+The smoke test needs node 22 and Playwright with Chromium (`npm i -g playwright && npx playwright install chromium`).
+It starts `python3 -m pipeline serve --port 8797` itself, loads `/` and `/?lang=zh-Hant`, and fails on console errors
+(other than 404s for optional data files), a blank canvas, missing city banners, a city click that selects nothing, or an
+Almanac that will not open. It exits non-zero on failure.
+
 ## How it works
 
 ```

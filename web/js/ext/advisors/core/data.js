@@ -25,7 +25,7 @@ const APPROX = new Set(["median_age", "commute", "faith", "amenities"]);
 const SUMS = [["veterans", "veterans_pct"], ["armed_forces", "armed_forces_pct"]];
 const LAND_KEYS = ["forest", "crop", "pasture", "grass", "shrub", "wetland", "developed"];
 export const LAND_LABEL = {
-  forest: "Forest", crop: "Cropland", pasture: "Pasture & hay", grass: "Grassland", shrub: "Scrub & desert", wetland: "Wetland", developed: "Built-up",
+  forest: tx("Forest"), crop: tx("Cropland"), pasture: tx("Pasture & hay"), grass: tx("Grassland"), shrub: tx("Scrub & desert"), wetland: tx("Wetland"), developed: tx("Built-up"),
 };
 export const LAND_COLOR = {
   forest: "#3f7a3a", crop: "#d2c457", pasture: "#93b852", grass: "#b9b06a", shrub: "#c9a874", wetland: "#4f9a86", developed: "#9a8f9e",
@@ -65,20 +65,20 @@ export function buildData(app) {
   const countyVintage = counties?.vintage || "ACS 5-year";
 
   // --- fields ---------------------------------------------------------------------------------------------------
-  const F = (key, label, format, o = {}) => ({ key, label, format, unit: o.unit || null, higher_is: o.higher_is || "neutral", source: o.source || "", description: o.description || "", lens: o.lens || null, group: o.group || "Economy", derived: !!o.derived });
+  const F = (key, label, format, o = {}) => ({ key, label, format, unit: o.unit || null, higher_is: o.higher_is || "neutral", source: o.source || "", description: o.description || "", lens: o.lens || null, group: o.group || tx("Economy"), derived: !!o.derived });
   const econFields = (src) => [
-    F("population", "Population", "int", { unit: "people", source: src, group: "People", description: tx(`Residents (${vintage}, B01003).`), lens: "density" }),
-    F("growth", "Growth", "signed", { unit: tx("population change"), higher_is: "neutral", source: "pep_population", group: "People", description: tx(`Population change ${(nat.growth_years || []).join("–")} (Census population estimates, same borders both years).`) }),
+    F("population", tx("Population"), "int", { unit: "people", source: src, group: tx("People"), description: tx(`Residents (${vintage}, B01003).`), lens: "density" }),
+    F("growth", tx("Growth"), "signed", { unit: tx("population change"), higher_is: "neutral", source: "pep_population", group: tx("People"), description: tx(`Population change ${(nat.growth_years || []).join("–")} (Census population estimates, same borders both years).`) }),
     F("gdp", "GDP", "money", { unit: tx("$ per year"), source: "bea_gdp", description: tx(`${nation.gdp_vintage || "BEA"}: GDP in current dollars, counted where the work is done.`) }),
-    F("gdp_pc", "GDP per person", "usd", { unit: tx("$ per resident"), higher_is: "good", source: "bea_gdp", description: tx("GDP ÷ residents (BEA GDP year ÷ ACS population year).") }),
-    F("median_income", "Income", "usd", { unit: tx("median household income"), higher_is: "good", source: src, group: "Prosperity", description: tx(`Median household income (${vintage}).`), lens: "income" }),
-    F("median_rent", "Rent", "usd", { unit: tx("median gross rent / month"), source: src, group: "Prosperity", description: tx(`Median gross rent per month (${vintage}).`) }),
-    F("home_value", "Home value", "usd", { unit: tx("median home value"), source: src, group: "Prosperity", description: tx(`Median value of owner-occupied homes (${vintage}).`), lens: "home" }),
-    F("affordability", "Home value ÷ income", "ratio", { unit: tx("years of income"), higher_is: "bad", group: "Prosperity", description: tx("Median home value ÷ median household income: how many years of income a typical home costs."), derived: true }),
-    F("rent_burden", "Rent ÷ income", "pct", { unit: tx("median rent × 12 ÷ median income"), higher_is: "bad", source: src, group: "Prosperity", description: tx("Median rent × 12 ÷ median household income (a ratio of medians, not the share of renters who are burdened).") }),
-    F("unemployment", "Unemployment", "pct", { unit: tx("unemployed ÷ labour force"), higher_is: "bad", source: src, group: "Prosperity", description: tx(`Unemployed ÷ civilian labour force (${vintage}, B23025).`) }),
-    F("employed", "Employed", "int", { unit: tx("employed residents"), source: src, description: tx(`Employed residents, where they live (${vintage}).`) }),
-    ...(nation.yields || []).filter((y) => y.unit !== "usd").map((y) => F(`y_${y.key}`, `${y.label} workers`, "int", { unit: "workers", source: src, group: "Yields", description: y.description })),
+    F("gdp_pc", tx("GDP per person"), "usd", { unit: tx("$ per resident"), higher_is: "good", source: "bea_gdp", description: tx("GDP ÷ residents (BEA GDP year ÷ ACS population year).") }),
+    F("median_income", tx("Income"), "usd", { unit: tx("median household income"), higher_is: "good", source: src, group: tx("Prosperity"), description: tx(`Median household income (${vintage}).`), lens: "income" }),
+    F("median_rent", tx("Rent"), "usd", { unit: tx("median gross rent / month"), source: src, group: tx("Prosperity"), description: tx(`Median gross rent per month (${vintage}).`) }),
+    F("home_value", tx("Home value"), "usd", { unit: tx("median home value"), source: src, group: tx("Prosperity"), description: tx(`Median value of owner-occupied homes (${vintage}).`), lens: "home" }),
+    F("affordability", tx("Home value ÷ income"), "ratio", { unit: tx("years of income"), higher_is: "bad", group: tx("Prosperity"), description: tx("Median home value ÷ median household income: how many years of income a typical home costs."), derived: true }),
+    F("rent_burden", tx("Rent ÷ income"), "pct", { unit: tx("median rent × 12 ÷ median income"), higher_is: "bad", source: src, group: tx("Prosperity"), description: tx("Median rent × 12 ÷ median household income (a ratio of medians, not the share of renters who are burdened).") }),
+    F("unemployment", tx("Unemployment"), "pct", { unit: tx("unemployed ÷ labour force"), higher_is: "bad", source: src, group: tx("Prosperity"), description: tx(`Unemployed ÷ civilian labour force (${vintage}, B23025).`) }),
+    F("employed", tx("Employed"), "int", { unit: tx("employed residents"), source: src, description: tx(`Employed residents, where they live (${vintage}).`) }),
+    ...(nation.yields || []).filter((y) => y.unit !== "usd").map((y) => F(`y_${y.key}`, `${y.label} workers`, "int", { unit: "workers", source: src, group: tx("Yields"), description: y.description })),
   ];
   const rollupFields = () => counties ? [...ROLLUP.map((k) => {
     const f = counties.fields.find((x) => x.key === k);
@@ -187,12 +187,12 @@ export function buildData(app) {
       energy_mw: s.energy ? s.energy.total : null,
     },
   }));
-  const landFields = LAND_KEYS.map((k) => F(`land_${k}`, LAND_LABEL[k], "pct", { unit: tx("share of land"), source: "nlcd", group: "Land", description: tx(`Share of the land in ${LAND_LABEL[k].toLowerCase()} (NLCD, mean over the area's hexes).`), lens: k === "forest" ? "forest" : k === "developed" ? "developed" : null }));
-  const energyField = F("energy_mw", "Mapped power", "mw", { unit: tx("MW of mapped sites"), source: "eia_860m", group: "Energy", description: tx("Capacity of the power sites mapped as resources (each type above its size threshold): not the total generating capacity.") });
+  const landFields = LAND_KEYS.map((k) => F(`land_${k}`, LAND_LABEL[k], "pct", { unit: tx("share of land"), source: "nlcd", group: tx("Land"), description: tx(`Share of the land in ${LAND_LABEL[k].toLowerCase()} (NLCD, mean over the area's hexes).`), lens: k === "forest" ? "forest" : k === "developed" ? "developed" : null }));
+  const energyField = F("energy_mw", tx("Mapped power"), "mw", { unit: tx("MW of mapped sites"), source: "eia_860m", group: tx("Energy"), description: tx("Capacity of the power sites mapped as resources (each type above its size threshold): not the total generating capacity.") });
   const states_ = makeLevel({
     id: "states", label: tx("States"), noun: "state",
     rows: stateRows,
-    fields: [F("name", "State", "text", { group: "Name" }), ...econFields("acs_1yr"), ...rollupFields(), F("land_km2", "Land area", "km2", { unit: tx("km²"), source: "census_gazetteer", group: "Land", derived: true }), ...landFields, energyField],
+    fields: [F("name", tx("State"), "text", { group: "Name" }), ...econFields("acs_1yr"), ...rollupFields(), F("land_km2", tx("Land area"), "km2", { unit: tx("km²"), source: "census_gazetteer", group: tx("Land"), derived: true }), ...landFields, energyField],
     highlight: (rows) => ({ states: new Set(rows.map((r) => r.ref)) }),
     rowAtCell: (cell, byKey) => (owner[cell] >= 0 ? stateRows[owner[cell]] || null : null),
     focus: (row) => app.selectState(row.ref, { fly: true }),
@@ -203,7 +203,7 @@ export function buildData(app) {
   const metroRows = cities.map((c) => ({
     key: c.id, name: c.name, sub: (c.states || []).join("–"), level: "metros", ref: c,
     v: {
-      name: c.name, states: (c.states || []).join("–"), kind: c.metro === false ? "Micro" : "Metro",
+      name: c.name, states: (c.states || []).join("–"), kind: c.metro === false ? "Micro" : tx("Metro"),
       ...econValues(c), ...rolled(roll.metros, c.id), energy_mw: mwByMetro.get(c.id) ?? 0,
     },
   }));
@@ -211,7 +211,7 @@ export function buildData(app) {
   const metros = makeLevel({
     id: "metros", label: tx("Metros"), noun: "metro",
     rows: metroRows,
-    fields: [F("name", "Metro", "text", { group: "Name" }), F("states", "States", "text", { group: "Name" }), F("kind", "Type", "text", { group: "Name", description: tx("Metropolitan (50,000+ urban core) or micropolitan area (OMB).") }), ...econFields("acs_1yr"), ...rollupFields(), F("land_km2", "Land area", "km2", { unit: tx("km²"), source: "census_gazetteer", group: "Land", derived: true }), energyField],
+    fields: [F("name", tx("Metro"), "text", { group: "Name" }), F("states", tx("States"), "text", { group: "Name" }), F("kind", tx("Type"), "text", { group: "Name", description: tx("Metropolitan (50,000+ urban core) or micropolitan area (OMB).") }), ...econFields("acs_1yr"), ...rollupFields(), F("land_km2", tx("Land area"), "km2", { unit: tx("km²"), source: "census_gazetteer", group: tx("Land"), derived: true }), energyField],
     highlight: (rows, o = {}) => {
       const cells = new Set();
       for (const r of rows) for (const c of r.ref.footprint || [r.ref.cell]) cells.add(c);
@@ -245,7 +245,7 @@ export function buildData(app) {
     const fields = counties.fields.filter((f) => f.key !== "cbsa" && f.key !== "geoid" && f.key !== "cell").map((f) => ({
       ...F(f.key, f.key === "name" ? "County" : f.label, f.format, { unit: f.unit, higher_is: f.higher_is, source: f.source, description: f.description, lens: COUNTY_LENS[f.key], group: groupOf(f.key) }),
     }));
-    fields.splice(2, 0, F("metro", "Metro", "text", { group: "Name", description: tx("The metro or micro area the county belongs to (OMB), if it is on the map.") }));
+    fields.splice(2, 0, F("metro", tx("Metro"), "text", { group: "Name", description: tx("The metro or micro area the county belongs to (OMB), if it is on the map.") }));
     counties_ = makeLevel({
       id: "counties", label: tx("Counties"), noun: "county",
       rows: countyRows, fields,
@@ -288,17 +288,17 @@ export function shortCounty(name) {
 }
 
 function groupOf(k) {
-  if (["population", "density", "median_age", "foreign_born", "growth"].includes(k)) return "People";
-  if (["income", "home_value", "poverty", "homeownership", "uninsured"].includes(k)) return "Prosperity";
-  if (["bachelors", "broadband"].includes(k)) return "Knowledge";
-  if (["commute"].includes(k)) return "Daily life";
-  if (["forest", "crop", "pasture", "developed", "land_km2"].includes(k)) return "Land";
+  if (["population", "density", "median_age", "foreign_born", "growth"].includes(k)) return tx("People");
+  if (["income", "home_value", "poverty", "homeownership", "uninsured"].includes(k)) return tx("Prosperity");
+  if (["bachelors", "broadband"].includes(k)) return tx("Knowledge");
+  if (["commute"].includes(k)) return tx("Daily life");
+  if (["forest", "crop", "pasture", "developed", "land_km2"].includes(k)) return tx("Land");
   if (["name", "state", "metro"].includes(k)) return "Name";
-  if (["faith", "faith_tradition"].includes(k)) return "Faith";
-  if (["amenities", "mhlth", "loneliness"].includes(k)) return "Wellbeing";
-  if (["disasters"].includes(k)) return "Hazards";
-  if (["veterans", "veterans_pct", "armed_forces", "armed_forces_pct"].includes(k)) return "Military";
-  return "Other";
+  if (["faith", "faith_tradition"].includes(k)) return tx("Faith");
+  if (["amenities", "mhlth", "loneliness"].includes(k)) return tx("Wellbeing");
+  if (["disasters"].includes(k)) return tx("Hazards");
+  if (["veterans", "veterans_pct", "armed_forces", "armed_forces_pct"].includes(k)) return tx("Military");
+  return tx("Other");
 }
 
 function makeLevel(def) {
@@ -324,7 +324,7 @@ function makeLevel(def) {
 // --- fields from files that load on demand ------------------------------------------------------------------------
 // extendData(data, names) loads the named files (military, districts, citizens) through app.loadData and adds their
 // columns to the levels once per data model. Missing files (null) add nothing. Returns the loaded files by name.
-const F4 = (key, label, format, o = {}) => ({ key, label, format, unit: o.unit || null, higher_is: o.higher_is || "neutral", source: o.source || "", description: o.description || "", lens: o.lens || null, group: o.group || "Other", derived: !!o.derived });
+const F4 = (key, label, format, o = {}) => ({ key, label, format, unit: o.unit || null, higher_is: o.higher_is || "neutral", source: o.source || "", description: o.description || "", lens: o.lens || null, group: o.group || tx("Other"), derived: !!o.derived });
 
 export async function extendData(data, names) {
   const app = data.app;
@@ -355,13 +355,13 @@ function extendMilitary(data, mil) {
   const byState = instBy("state"), byMetro = instBy("cbsa");
   const src = { personnel: "dmdc_personnel", spending: "oldcc_spending" };
   states.addFields([
-    F4("mil_active", "Active-duty troops", "int", { unit: tx("people, by duty state"), source: src.personnel, group: "Military", description: tx(`Active-duty personnel of all services incl. Coast Guard, by duty state (${v.personnel || "DMDC"}). Excludes most deployed and temporary-duty personnel.`) }),
-    F4("mil_guard_reserve", "Guard & Reserve", "int", { unit: "people", source: src.personnel, group: "Military", description: tx(`National Guard and Reserve members by state (${v.personnel || "DMDC"}).`) }),
-    F4("mil_civilian", "DoD civilians", "int", { unit: "people", source: src.personnel, group: "Military", description: tx(`Civilian Defense Department employees by duty state (${v.personnel || "DMDC"}).`) }),
-    F4("def_spending", "Defense spending", "money", { unit: tx("$ per year"), source: src.spending, group: "Military", description: tx(`Defense contracts, grants and payroll in the state (${v.spending || "OLDCC"}). Contracts follow the place of performance, not where bases are.`) }),
-    F4("def_per_resident", "Defense $ per resident", "usd", { unit: tx("$ per resident"), source: src.spending, group: "Military", description: tx(`Defense spending ÷ residents, as published by OLDCC (${v.spending || "OLDCC"}).`) }),
-    F4("def_pct_gdp", "Defense share of GDP", "pct", { unit: tx("of state GDP"), source: src.spending, group: "Military", description: tx(`Defense spending ÷ state GDP, as published by OLDCC (${v.spending || "OLDCC"}).`) }),
-    F4("installations", "Installations", "int", { unit: tx("MIRTA sites"), source: "mirta", group: "Military", description: tx(`Active, semi-active and caretaker DoD installations in the state (${v.installations || "MIRTA"}), by the state MIRTA files them under. Sizes are not comparable: a site can be an office or a training range.`) }),
+    F4("mil_active", tx("Active-duty troops"), "int", { unit: tx("people, by duty state"), source: src.personnel, group: tx("Military"), description: tx(`Active-duty personnel of all services incl. Coast Guard, by duty state (${v.personnel || "DMDC"}). Excludes most deployed and temporary-duty personnel.`) }),
+    F4("mil_guard_reserve", tx("Guard & Reserve"), "int", { unit: "people", source: src.personnel, group: tx("Military"), description: tx(`National Guard and Reserve members by state (${v.personnel || "DMDC"}).`) }),
+    F4("mil_civilian", tx("DoD civilians"), "int", { unit: "people", source: src.personnel, group: tx("Military"), description: tx(`Civilian Defense Department employees by duty state (${v.personnel || "DMDC"}).`) }),
+    F4("def_spending", tx("Defense spending"), "money", { unit: tx("$ per year"), source: src.spending, group: tx("Military"), description: tx(`Defense contracts, grants and payroll in the state (${v.spending || "OLDCC"}). Contracts follow the place of performance, not where bases are.`) }),
+    F4("def_per_resident", "Defense $ per resident", "usd", { unit: tx("$ per resident"), source: src.spending, group: tx("Military"), description: tx(`Defense spending ÷ residents, as published by OLDCC (${v.spending || "OLDCC"}).`) }),
+    F4("def_pct_gdp", tx("Defense share of GDP"), "pct", { unit: tx("of state GDP"), source: src.spending, group: tx("Military"), description: tx(`Defense spending ÷ state GDP, as published by OLDCC (${v.spending || "OLDCC"}).`) }),
+    F4("installations", tx("Installations"), "int", { unit: tx("MIRTA sites"), source: "mirta", group: tx("Military"), description: tx(`Active, semi-active and caretaker DoD installations in the state (${v.installations || "MIRTA"}), by the state MIRTA files them under. Sizes are not comparable: a site can be an office or a training range.`) }),
   ]);
   for (const r of states.rows) {
     const s = mil.states?.[r.key];
@@ -373,12 +373,12 @@ function extendMilitary(data, mil) {
     });
   }
   metros.addFields([
-    F4("encampment", "Garrison", "text", { source: "mirta", group: "Military", description: tx(`Fortress or garrison when the metro passes the Encampment rule; blank otherwise. ${mil.rules?.encampment || mil.rule || ""}`) }),
-    F4("installations", "Installations", "int", { unit: tx("MIRTA sites"), source: "mirta", group: "Military", description: tx(`DoD installations (MIRTA) whose point lies in the metro's member counties (${v.installations || "MIRTA"}). Sizes are not comparable.`) }),
+    F4("encampment", tx("Garrison"), "text", { source: "mirta", group: tx("Military"), description: tx(`Fortress or garrison when the metro passes the Encampment rule; blank otherwise. ${mil.rules?.encampment || mil.rule || ""}`) }),
+    F4("installations", tx("Installations"), "int", { unit: tx("MIRTA sites"), source: "mirta", group: tx("Military"), description: tx(`DoD installations (MIRTA) whose point lies in the metro's member counties (${v.installations || "MIRTA"}). Sizes are not comparable.`) }),
   ]);
   for (const r of metros.rows) {
     const c = mil.cities?.[r.key];
-    r.v.encampment = c ? (c.tier === "fortress" ? "Fortress" : "Garrison") + (c.naval ? " (naval)" : "") : null;
+    r.v.encampment = c ? (c.tier === "fortress" ? tx("Fortress") : tx("Garrison")) + (c.naval ? " (naval)" : "") : null;
     r.v.installations = byMetro.get(r.key) || 0;
   }
 }
@@ -389,13 +389,13 @@ function extendDistricts(data, d) {
   const vint = d.vintage || "BLS QCEW";
   const lb = (x) => (x?.lower_bound ? " (at least)" : "");
   metros.addFields([
-    F4("city_type", "City type", "text", { source: "bls_qcew", group: "Districts", description: tx(`The city's badge: named after its strongest district, by its speciality when one is at least 3× the national share of jobs (${vint}). Blank: no district passes (a diversified economy).`) }),
-    F4("districts", "Districts", "text", { source: "bls_qcew", group: "Districts", description: tx(`Industry districts the metro qualifies for, strongest first. ${d.rule?.text || ""}`) }),
-    F4("n_districts", "Number of districts", "int", { source: "bls_qcew", group: "Districts", description: tx("How many districts pass the rule (up to 5).") }),
-    F4("qcew_jobs", "Jobs (QCEW)", "int", { unit: tx("covered jobs, where the employer is"), source: "bls_qcew", group: "Districts", description: tx(`Annual average covered jobs, all ownerships, summed over member counties (${vint}). Counted where the employer is, unlike the ACS figures (where people live).`) }),
-    F4("qcew_pay", "Average pay (QCEW)", "usd", { unit: tx("$ per job per year"), source: "bls_qcew", group: "Districts", description: tx(`Average annual pay per covered job (${vint}).`) }),
-    F4("top_industry", "Most specialised industry", "text", { source: "bls_qcew", group: "Districts", description: tx("The detailed industry (of those this project fetches) with the highest location quotient and at least 1,000 jobs.") }),
-    F4("top_lq", "Its location quotient", "lq", { unit: tx("× the national share of jobs"), source: "bls_qcew", group: "Districts", description: tx("Location quotient of the most specialised industry: its share of the metro's jobs ÷ its share of US jobs. A lower bound where BLS withheld some counties.") }),
+    F4("city_type", tx("City type"), "text", { source: "bls_qcew", group: tx("Districts"), description: tx(`The city's badge: named after its strongest district, by its speciality when one is at least 3× the national share of jobs (${vint}). Blank: no district passes (a diversified economy).`) }),
+    F4("districts", tx("Districts"), "text", { source: "bls_qcew", group: tx("Districts"), description: tx(`Industry districts the metro qualifies for, strongest first. ${d.rule?.text || ""}`) }),
+    F4("n_districts", tx("Number of districts"), "int", { source: "bls_qcew", group: tx("Districts"), description: tx("How many districts pass the rule (up to 5).") }),
+    F4("qcew_jobs", tx("Jobs (QCEW)"), "int", { unit: tx("covered jobs, where the employer is"), source: "bls_qcew", group: tx("Districts"), description: tx(`Annual average covered jobs, all ownerships, summed over member counties (${vint}). Counted where the employer is, unlike the ACS figures (where people live).`) }),
+    F4("qcew_pay", tx("Average pay (QCEW)"), "usd", { unit: tx("$ per job per year"), source: "bls_qcew", group: tx("Districts"), description: tx(`Average annual pay per covered job (${vint}).`) }),
+    F4("top_industry", tx("Most specialised industry"), "text", { source: "bls_qcew", group: tx("Districts"), description: tx("The detailed industry (of those this project fetches) with the highest location quotient and at least 1,000 jobs.") }),
+    F4("top_lq", tx("Its location quotient"), "lq", { unit: tx("× the national share of jobs"), source: "bls_qcew", group: tx("Districts"), description: tx("Location quotient of the most specialised industry: its share of the metro's jobs ÷ its share of US jobs. A lower bound where BLS withheld some counties.") }),
   ]);
   for (const r of metros.rows) {
     const c = d.cities?.[r.key];
@@ -411,8 +411,8 @@ function extendDistricts(data, d) {
   }
   if (counties && d.counties) {
     counties.addFields([
-      F4("districts", "Districts", "text", { source: "bls_qcew", group: "Districts", description: tx(`Industry districts the county qualifies for, strongest first (${vint}). ${d.rule?.county_note || ""}`) }),
-      F4("qcew_jobs", "Jobs (QCEW)", "int", { unit: tx("covered jobs, where the employer is"), source: "bls_qcew", group: "Districts", description: tx(`Annual average covered jobs, all ownerships (${vint}).`) }),
+      F4("districts", tx("Districts"), "text", { source: "bls_qcew", group: tx("Districts"), description: tx(`Industry districts the county qualifies for, strongest first (${vint}). ${d.rule?.county_note || ""}`) }),
+      F4("qcew_jobs", tx("Jobs (QCEW)"), "int", { unit: tx("covered jobs, where the employer is"), source: "bls_qcew", group: tx("Districts"), description: tx(`Annual average covered jobs, all ownerships (${vint}).`) }),
     ]);
     for (const r of counties.rows) {
       const c = d.counties[r.key];
@@ -424,28 +424,28 @@ function extendDistricts(data, d) {
 
 // Citizens: a few telling shares of each ACS row (the City View draws the whole mix as person icons).
 const CZ = [
-  ["workforce", "executive", "Executives & managers"], ["workforce", "engineer", "Engineers & scientists"], ["workforce", "healer", "Health workers"],
-  ["workforce", "service", "Service workers"], ["workforce", "farmer", "Farmers & foresters"], ["workforce", "builder", "Builders & repairers"],
-  ["workforce", "maker", "Factory & transport workers"],
-  ["age", "child", "Children"], ["age", "young", "Young adults"], ["age", "elder", "Elders 65+"],
-  ["commute", "drove_alone", "Drive alone"], ["commute", "transit", "Public transit"], ["commute", "walk", "Walk to work"], ["commute", "home", "Work from home"],
-  ["education", "graduate", "Graduate degrees"],
-  ["nativity", "born_in_state", "Born in the state"], ["nativity", "foreign_born", "Born abroad (1-yr)"],
+  ["workforce", "executive", tx("Executives & managers")], ["workforce", "engineer", tx("Engineers & scientists")], ["workforce", "healer", tx("Health workers")],
+  ["workforce", "service", tx("Service workers")], ["workforce", "farmer", tx("Farmers & foresters")], ["workforce", "builder", tx("Builders & repairers")],
+  ["workforce", "maker", tx("Factory & transport workers")],
+  ["age", "child", tx("Children")], ["age", "young", tx("Young adults")], ["age", "elder", tx("Elders 65+")],
+  ["commute", "drove_alone", tx("Drive alone")], ["commute", "transit", tx("Public transit")], ["commute", "walk", tx("Walk to work")], ["commute", "home", tx("Work from home")],
+  ["education", "graduate", tx("Graduate degrees")],
+  ["nativity", "born_in_state", tx("Born in the state")], ["nativity", "foreign_born", tx("Born abroad (1-yr)")],
 ];
 function extendCitizens(data, cz) {
   const { metros } = data.levels;
   const vint = cz.vintage || "ACS 1-year";
   const label = new Map(Object.entries(cz.groups || {}).flatMap(([row, list]) => list.map((g) => [`${row}.${g.key}`, g.label])));
   const rowDesc = cz.rows || {};
-  const grp = { workforce: "Citizens: work", age: "Citizens: age", commute: "Citizens: commute", education: "Citizens: education", nativity: "Citizens: origin" };
+  const grp = { workforce: tx("Citizens: work"), age: tx("Citizens: age"), commute: tx("Citizens: commute"), education: tx("Citizens: education"), nativity: tx("Citizens: origin") };
   metros.addFields([
     ...CZ.map(([row, key, lbl]) => F4(`cz_${key}`, lbl, "pct", {
       unit: tx(`share of ${(rowDesc[row] || row).toLowerCase()}`), source: "acs_1yr", group: grp[row],
       description: tx(`${label.get(`${row}.${key}`) || lbl}: share of ${(rowDesc[row] || row).toLowerCase()} (${vint}). Blank where Census left the area out of that table.${row === "commute" ? " Shares of workers, not of all residents." : ""}`),
     })),
-    F4("cz_median_age", "Median age (1-yr)", "years", { unit: "years", source: "acs_1yr", group: grp.age, description: tx(`Median age of residents, ACS B01002 (${vint}): the area's own median, unlike the county roll-up.`) }),
-    F4("cz_degree", "Bachelor's or more (1-yr)", "pct", { unit: tx("of adults 25+"), source: "acs_1yr", group: grp.education, description: tx(`Adults 25+ with a bachelor's degree or higher (${vint}, C15003).`) }),
-    F4("cz_specialist", "Most over-represented citizen", "text", { source: "acs_1yr", group: "Citizens", description: tx(`The category most over-represented against the national share (at least 1.5×). ${cz.rule?.text || ""}`) }),
+    F4("cz_median_age", tx("Median age (1-yr)"), "years", { unit: "years", source: "acs_1yr", group: grp.age, description: tx(`Median age of residents, ACS B01002 (${vint}): the area's own median, unlike the county roll-up.`) }),
+    F4("cz_degree", tx("Bachelor's or more (1-yr)"), "pct", { unit: tx("of adults 25+"), source: "acs_1yr", group: grp.education, description: tx(`Adults 25+ with a bachelor's degree or higher (${vint}, C15003).`) }),
+    F4("cz_specialist", tx("Most over-represented citizen"), "text", { source: "acs_1yr", group: tx("Citizens"), description: tx(`The category most over-represented against the national share (at least 1.5×). ${cz.rule?.text || ""}`) }),
   ]);
   for (const r of metros.rows) {
     const c = cz.cities?.[r.key];

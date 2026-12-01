@@ -21,16 +21,16 @@ const DEFAULT_XY = {
 };
 // Table headers: short enough for a ~60 px column (they wrap to two lines; &shy; marks where a long word may break).
 const SHORT = {
-  population: "People", gdp_pc: "GDP per person", median_income: "Income", median_rent: "Rent", unemployment: "Unemploy&shy;ment",
-  affordability: "Home ÷ income", rent_burden: "Rent ÷ income", homeownership: "Home&shy;owners", land_km2: "Land area",
-  energy_mw: "Mapped power", foreign_born: "Born abroad", median_age: "Median age", uninsured: "Unin&shy;sured", broadband: "Broad&shy;band",
+  population: tx("People"), gdp_pc: tx("GDP per person"), median_income: tx("Income"), median_rent: tx("Rent"), unemployment: "Unemploy&shy;ment",
+  affordability: tx("Home ÷ income"), rent_burden: tx("Rent ÷ income"), homeownership: "Home&shy;owners", land_km2: tx("Land area"),
+  energy_mw: tx("Mapped power"), foreign_born: tx("Born abroad"), median_age: tx("Median age"), uninsured: "Unin&shy;sured", broadband: "Broad&shy;band",
   // county lenses, military, industry districts, citizens
-  faith_tradition: "Largest tradition", amenities: "Amen&shy;ities", mhlth: "Mental distress", loneliness: "Lone&shy;liness", disasters: "Disas&shy;ters",
-  veterans_pct: "Veterans share", armed_forces: "Armed forces", armed_forces_pct: "Armed forces share", mil_active: "Active duty",
-  mil_guard_reserve: "Guard & Reserve", mil_civilian: "DoD civilians", def_spending: "Defense $", def_per_resident: "Defense $ per resident",
-  def_pct_gdp: "Defense % of GDP", installations: "Instal&shy;lations", encampment: "Garrison", city_type: "City type", n_districts: "Districts (n)",
-  qcew_jobs: "Jobs (QCEW)", qcew_pay: "Pay (QCEW)", top_industry: "Top industry", top_lq: "Top LQ", cz_median_age: "Median age (1-yr)",
-  cz_degree: "Degree (1-yr)", cz_specialist: "Top citizen", cz_drove_alone: "Drive alone", cz_transit: "Transit", cz_home: "Work from home",
+  faith_tradition: tx("Largest tradition"), amenities: "Amen&shy;ities", mhlth: tx("Mental distress"), loneliness: "Lone&shy;liness", disasters: "Disas&shy;ters",
+  veterans_pct: tx("Veterans share"), armed_forces: tx("Armed forces"), armed_forces_pct: tx("Armed forces share"), mil_active: tx("Active duty"),
+  mil_guard_reserve: tx("Guard & Reserve"), mil_civilian: tx("DoD civilians"), def_spending: "Defense $", def_per_resident: "Defense $ per resident",
+  def_pct_gdp: tx("Defense % of GDP"), installations: "Instal&shy;lations", encampment: tx("Garrison"), city_type: tx("City type"), n_districts: tx("Districts (n)"),
+  qcew_jobs: tx("Jobs (QCEW)"), qcew_pay: tx("Pay (QCEW)"), top_industry: tx("Top industry"), top_lq: tx("Top LQ"), cz_median_age: tx("Median age (1-yr)"),
+  cz_degree: tx("Degree (1-yr)"), cz_specialist: tx("Top citizen"), cz_drove_alone: tx("Drive alone"), cz_transit: tx("Transit"), cz_home: tx("Work from home"),
 };
 const OPS = { num: [">", "≥", "<", "≤", "="], text: ["=", "contains", "≠"] };
 
@@ -275,8 +275,8 @@ export async function mount(ctx) {
     });
     mk("x", "X", false);
     mk("y", "Y", false);
-    mk("s", "Size", true);
-    mk("c", "Colour", true);
+    mk("s", tx("Size"), true);
+    mk("c", tx("Colour"), true);
     const logs = document.createElement("span");
     logs.className = "adv-logs";
     logs.innerHTML = `<label class="adv-check"><input type="checkbox" data-log="x"> ${tx(`log X`)}</label><label class="adv-check"><input type="checkbox" data-log="y"> ${tx(`log Y`)}</label>`;

@@ -52,13 +52,17 @@ function lookup(lang, s) {
 const EN_FIX = [
   [/\bof the U\.S\./g, "of Australia"], [/\bin the U\.S\./g, "nationally"],
   [/\bthe U\.S\. (share|mix|GDP|average)/g, "the national $1"], [/\bU\.S\. (share|mix|GDP|average)/g, "national $1"],
-  [/\bU\.S\.:/g, "National:"], [/\bU\.S\./g, "national"], [/×US\b/g, "×AU"], [/\bUS\b/g, "AU"],
+  [/\bU\.S\.:/g, "Australia:"], [/\bU\.S\./g, "national"], [/×US\b/g, "×AU"], [/\bUS\b/g, "AU"],
   [/\bUnited States\b/g, "Australia"], [/Lower-48 average/g, "National average"], [/\b[Tt]he lower 48\b/g, "Australia"],
   [/\bLower 48\b/g, "Australia"], [/\bAmericans\b/g, "Australians"],
   [/\bmetro and micro areas\b/g, "urban areas"], [/\bMetros & micros\b/g, "Urban areas"], [/\bMetros\b/g, "Urban areas"],
   [/\bmetros\b/g, "urban areas"], [/\bMetro\b/g, "Urban area"], [/\bmetro('s)?\b/g, "urban area$1"],
   [/\bCounties\b/g, "Regions"], [/\bcounties\b/g, "regions"], [/\bCounty\b/g, "Region"], [/\bcounty\b/g, "region"],
-  [/\bACS\b/g, "ABS"],
+  [/\bBLS QCEW\b/g, "Census industry of employment"], [/\bQCEW\b/g, "industry-of-employment"],
+  [/\bBEA GDP by county\b/g, "ABS State Accounts (GSP)"], [/\bBEA\b/g, "ABS State Accounts (GSP)"],
+  [/\bNLCD( 2021)?\b/g, "modelled land cover"], [/\bCensus population estimates\b/g, "ABS Estimated Resident Population"],
+  [/\bPEP\b/g, "ABS Estimated Resident Population"], [/\bACS (?:1|5)-year\b/g, "2021 Census"], [/\bACS\b/g, "2021 Census"],
+  [/\bFAA\b/g, "airport"], [/\bUSACE\b/g, "port"], [/\bMIRTA\b/g, "defence"], [/\bDoD\b/g, "Defence"],
 ];
 
 export function tx(text) {

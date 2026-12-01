@@ -45,7 +45,7 @@ export function growthLens(data, by = "metros") {
       vals = data.levels.metros.rows.map((r) => r.v.growth);
     }
     return {
-      id: `adv-growth-${by}`, group: "people", name: by === "states" ? "Growth by state" : "Growth by metro",
+      id: `adv-growth-${by}`, group: "people", name: by === "states" ? "Growth by state" : tx("Growth by metro"),
       icon: "l-people", emoji: "📈", unit: tx("population change"), format: "pct", scale: "linear",
       domain: symDomain(vals), ramp: GROWTH_RAMP, higher_is: "neutral", source: "pep_population",
       description: by === "states"
@@ -69,7 +69,7 @@ export function scienceLens(data) {
       id: "adv-science-share", group: "knowledge", name: tx("Science jobs"),
       icon: "l-degrees", emoji: "🔬", unit: tx("of employed residents"), format: "pct", scale: "linear",
       domain: robust(data.levels.metros.rows.map((r) => share(r.ref))), ramp: SCIENCE_RAMP, higher_is: "neutral", source: "acs_1yr",
-      description: tx(`${sci?.label || "Science"} workers as a share of employed residents, by metro and micro area (counted where they live). Grey hexes lie outside them.`),
+      description: tx(`${sci?.label || tx("Science")} workers as a share of employed residents, by metro and micro area (counted where they live). Grey hexes lie outside them.`),
       values,
     };
   });

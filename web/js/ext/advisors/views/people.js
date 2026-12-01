@@ -32,7 +32,7 @@ export function mount(ctx) {
     value: "growth",
     options: [
       { value: "growth", label: tx("Growth"), lens: () => growthLens(data, gLevel) },
-      ...(counties ? [lensOpt("density", "Density", "density"), lensOpt("age", "Age", "age"), lensOpt("foreign_born", "Born abroad", "foreign_born")] : []),
+      ...(counties ? [lensOpt("density", tx("Density"), "density"), lensOpt("age", tx("Age"), "age"), lensOpt("foreign_born", tx("Born abroad"), "foreign_born")] : []),
       { value: "terrain", label: tx("Terrain"), lens: () => null },
     ],
   });
@@ -57,7 +57,7 @@ export function mount(ctx) {
     };
     gHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${tx(`Fastest growing`)}</h4>`);
     barList(gHost, { ...opts, rows: mk(fast), ariaLabel: tx("Fastest growing") });
-    gHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${slow.every((x) => x.v < 0) ? "Shrinking" : "Slowest growing"}</h4>`);
+    gHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${slow.every((x) => x.v < 0) ? "Shrinking" : tx("Slowest growing")}</h4>`);
     barList(gHost, { ...opts, rows: mk(slow), ariaLabel: tx("Slowest growing") });
   }
   drawGrowth();
@@ -128,7 +128,7 @@ export function mount(ctx) {
     x: { label: tx("Median age"), fmt: (v) => String(+v.toFixed(0)) },
     y: { label: tx("Born abroad"), fmt: (v) => fmtShort("pct", v) },
     size: { label: tx("Population"), fmt: count3, max: 14, min: 1.4 },
-    color: (c) => dColor(c), colorLabel: "Density", colorFmt: (v) => `${fmtValue("float", v)} /km²`,
+    color: (c) => dColor(c), colorLabel: tx("Density"), colorFmt: (v) => `${fmtValue("float", v)} /km²`,
     labels: big,
     refX: fin(medianOf(counties.rows, "median_age")) ? [{ v: medianOf(counties.rows, "median_age"), label: tx("median county") }] : [],
     onHover: (p) => link.hover(p ? rowsHighlight(counties, [p.row]) : null),

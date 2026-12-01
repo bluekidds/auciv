@@ -29,7 +29,7 @@ export function mount(ctx) {
   aBody.appendChild(aCtl);
   let level = counties ? "counties" : "metros";
   segmented(aCtl, { label: tx("Places"), value: level, options: [...(counties ? [{ value: "counties", label: tx("Counties") }] : []), { value: "metros", label: tx("Metros") }], onChange: (v) => { level = v; drawAfford(); } });
-  for (const [id, label] of [["income", "Income lens"], ["home", "Home value lens"]]) {
+  for (const [id, label] of [["income", tx("Income lens")], ["home", tx("Home value lens")]]) {
     const b = lensButton(app, id, label);
     if (b) aCtl.appendChild(b);
   }
@@ -44,7 +44,7 @@ export function mount(ctx) {
     y: { label: tx("Median home value"), fmt: money, log: true },
     size: { label: tx("Population"), fmt: count3, max: 14, min: 1.4 },
     refLines: [{ k: 3, label: "3×" }, { k: 5, label: "5×" }, { k: 8, label: "8×" }],
-    color: (c) => ratioColor(c), colorLabel: "Home ÷ income", colorFmt: (v) => `×${(+v).toFixed(1)}`,
+    color: (c) => ratioColor(c), colorLabel: tx("Home ÷ income"), colorFmt: (v) => `×${(+v).toFixed(1)}`,
     onHover: (p) => { link.hover(p ? rowsHighlight(lv(), [p.row]) : null); affTable.setHot(p ? p.key : null, false); },
     onClick: (p) => lv().focus(p.row),
     onBrush: (set) => {
@@ -91,7 +91,7 @@ export function mount(ctx) {
     const pCtl = document.createElement("div");
     pCtl.className = "adv-row";
     pBody.appendChild(pCtl);
-    const lb = lensButton(app, "poverty", "Poverty lens");
+    const lb = lensButton(app, "poverty", tx("Poverty lens"));
     if (lb) pCtl.appendChild(lb);
     const pHost = document.createElement("div");
     pBody.appendChild(pHost);

@@ -14,12 +14,12 @@ import { badgeHtml, cityDistricts, districtsHtml } from "./districts.js";
 import { tx } from "../../i18n/phrases.js";
 
 const TABS = [
-  ["citizens", "Citizens", "pop"],
-  ["districts", "Districts", "l-developed"],
-  ["economy", "Economy", "y-gold"],
-  ["workforce", "Workforce", "y-production"],
-  ["resources", "Resources", "resources"],
-  ["compare", "Compare", "layers"],
+  ["citizens", tx("Citizens"), "pop"],
+  ["districts", tx("Districts"), "l-developed"],
+  ["economy", tx("Economy"), "y-gold"],
+  ["workforce", tx("Workforce"), "y-production"],
+  ["resources", tx("Resources"), "resources"],
+  ["compare", tx("Compare"), "layers"],
 ];
 
 const signed = (g, d = 1) => (g == null ? "–" : `${g >= 0 ? "+" : "−"}${Math.abs(g * 100).toFixed(d)}%`);
@@ -68,7 +68,7 @@ function header(m) {
   <header class="cv-head" style="--sc:${col}">
     <div class="cv-ribbon" aria-hidden="true"></div>
     <button class="icon-btn cv-close" data-close aria-label="${tx(`Close the City View (Esc)`)}" title="${tx(`Back to the map (Esc)`)}">${icon("close", "✕", { size: 13 })}</button>
-    <div class="cv-kind">${tx(`City View · ${c.metro === false ? "Micropolitan area" : "Metropolitan area"}`)}</div>
+    <div class="cv-kind">${tx(`City View · ${c.metro === false ? "Micropolitan area" : tx("Metropolitan area")}`)}</div>
     <div class="cv-title">
       <div class="cv-crest" aria-hidden="true"><span>${esc(popShort(c.population))}</span></div>
       <div class="cv-tt">
@@ -84,10 +84,10 @@ function header(m) {
         perCap != null ? `<span class="cv-sub">${tx(`${money(perCap)} per person`)}</span>` : ""}</div>
     </div>
     <div class="cv-ranks" aria-label="${tx(`Ranks among ${cities.length} metro and micro areas`)}">
-      ${rankBadge(r.population, N("population"), "Population")}
+      ${rankBadge(r.population, N("population"), tx("Population"))}
       ${rankBadge(r.gdp, N("gdp"), "GDP")}
-      ${rankBadge(r.gdp_per_capita, N("gdp_per_capita"), "GDP / person")}
-      ${rankBadge(r.growth, N("growth"), "Growth", r.growth != null ? `Growth: #${r.growth} of ${N("growth")} (1 = fastest growing)` : "")}
+      ${rankBadge(r.gdp_per_capita, N("gdp_per_capita"), tx("GDP / person"))}
+      ${rankBadge(r.growth, N("growth"), tx("Growth"), r.growth != null ? `Growth: #${r.growth} of ${N("growth")} (1 = fastest growing)` : "")}
     </div>
   </header>
   <nav class="cv-tabs" aria-label="${tx(`City View sections`)}">
@@ -130,12 +130,12 @@ function citizens(m) {
       <p class="cv-note">${tx(`Census population estimates (July 1, today's metro borders). They differ slightly from the ACS count above.`)}</p>
     </div>
     <div class="cv-stats">
-      ${row("pop", "👥", "Employed residents", c.employed, null, int, null, c.population, empSub, usEmpShare != null ? usEmpShare * c.population : null)}
-      ${row("unemployment", "😐", "Unemployment", c.unemployment, n.unemployment, (x) => pct(x), "low")}
-      ${row("l-income", "💵", "Median household income", c.median_income, n.median_income, dollars, "high")}
-      ${row("l-homeownership", "🔑", "Median rent / month", c.median_rent, n.median_rent, dollars, null)}
-      ${row("l-home", "🏠", "Median home value", c.home_value, n.home_value, dollars, null)}
-      ${row(null, "⚖️", "Rent burden (rent ÷ income)", c.rent_burden, n.rent_burden, (x) => pct(x), "low")}
+      ${row("pop", "👥", tx("Employed residents"), c.employed, null, int, null, c.population, empSub, usEmpShare != null ? usEmpShare * c.population : null)}
+      ${row("unemployment", "😐", tx("Unemployment"), c.unemployment, n.unemployment, (x) => pct(x), "low")}
+      ${row("l-income", "💵", tx("Median household income"), c.median_income, n.median_income, dollars, "high")}
+      ${row("l-homeownership", "🔑", tx("Median rent / month"), c.median_rent, n.median_rent, dollars, null)}
+      ${row("l-home", "🏠", tx("Median home value"), c.home_value, n.home_value, dollars, null)}
+      ${row(null, "⚖️", tx("Rent burden (rent ÷ income)"), c.rent_burden, n.rent_burden, (x) => pct(x), "low")}
     </div>
     <div class="cv-legend-tiles">${tileLegend(m)}<p>${tilesNote}</p></div>
     <h4 class="cv-h4">${tx(`Member counties`)} <span class="muted">(${(c.counties || []).length})</span></h4>
@@ -282,16 +282,16 @@ function resources(m) {
 // --- compare -------------------------------------------------------------------------------------------------------
 const COMPARE = {
   size: [
-    ["Population", (c) => c.population, (v) => popShort(v)],
-    ["GDP / person", (c) => (c.gdp != null && c.population ? c.gdp / c.population : null), money],
-    ["Income", (c) => c.median_income, money],
-    ["Growth", (c) => (Number.isFinite(c.growth) ? c.growth : null), (v) => signed(v)],
+    [tx("Population"), (c) => c.population, (v) => popShort(v)],
+    [tx("GDP / person"), (c) => (c.gdp != null && c.population ? c.gdp / c.population : null), money],
+    [tx("Income"), (c) => c.median_income, money],
+    [tx("Growth"), (c) => (Number.isFinite(c.growth) ? c.growth : null), (v) => signed(v)],
   ],
   housing: [
-    ["Home value", (c) => c.home_value, money],
-    ["Rent / mo", (c) => c.median_rent, (v) => (v == null ? "–" : "$" + int(v))],
-    ["Rent burden", (c) => c.rent_burden, (v) => pct(v, 0)],
-    ["Jobless", (c) => c.unemployment, (v) => pct(v)],
+    [tx("Home value"), (c) => c.home_value, money],
+    [tx("Rent / mo"), (c) => c.median_rent, (v) => (v == null ? "–" : "$" + int(v))],
+    [tx("Rent burden"), (c) => c.rent_burden, (v) => pct(v, 0)],
+    [tx("Jobless"), (c) => c.unemployment, (v) => pct(v)],
   ],
 };
 

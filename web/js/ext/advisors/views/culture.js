@@ -14,7 +14,7 @@ const KIND = {
   university: { label: tx("Universities"), color: "#4a86d6" },
   landmark: { label: tx("Landmarks"), color: "#e0b54c" },
 };
-const RULE_TITLE = { national_park: "National parks", park_unit: "Other park units", research_university: "Research universities", landmark: "Landmarks" };
+const RULE_TITLE = { national_park: tx("National parks"), park_unit: tx("Other park units"), research_university: tx("Research universities"), landmark: tx("Landmarks") };
 const DIS_COLOR = { hurricane: "#4f9ad6", flood: "#2fa4b8", fire: "#e8774a", severe_storm: "#9a7bc9", winter: "#c9dcef", other: "#9a9aa8" };
 
 export async function mount(ctx) {
@@ -105,7 +105,7 @@ export async function mount(ctx) {
     }
     drawWonders();
     wBody.insertAdjacentHTML("beforeend", `<p class="adv-note">${tx(`Map markers:`)} <i class="dot" style="background:${KIND.natural.color}"></i>${tx(`natural ·`)} <i class="dot" style="background:${KIND.university.color}"></i>${tx(`university ·`)} <i class="dot" style="background:${KIND.landmark.color}"></i>${tx(`landmark.`)}</p>`);
-  } else el.insertAdjacentHTML("beforeend", `<p class="adv-empty pad">${tx(`wonders.json is not built.`)}</p>`);
+  }
   function flyTo(w) {
     if (!w) return;
     if (w.cells && w.cells.length > 2) {
@@ -176,7 +176,7 @@ export async function mount(ctx) {
       columns: [
         { key: "name", label: tx("County"), align: "l", width: "minmax(0,1.6fr)", value: (r) => r.name, html: (r) => `${esc(r.name)} <span class="sub">${esc(r.sub)}</span>` },
         { key: "amenities", label: tx("Index"), value: (r) => r.v.amenities, text: (r) => r.v.amenities.toFixed(1), bar: { max: 130, color: "rgba(126,207,142,.3)" } },
-        { key: "mhlth", label: tx("Distress"), short: "Mental distress", value: (r) => r.v.mhlth, text: (r) => pct(r.v.mhlth), title: tx("Adults with 14+ poor mental-health days a month") },
+        { key: "mhlth", label: tx("Distress"), short: tx("Mental distress"), value: (r) => r.v.mhlth, text: (r) => pct(r.v.mhlth), title: tx("Adults with 14+ poor mental-health days a month") },
         { key: "loneliness", label: tx("Lonely"), value: (r) => r.v.loneliness, text: (r) => pct(r.v.loneliness), title: tx("Adults who feel lonely at least sometimes (not published for some states)"), hideBelow: 400 },
       ],
       sort: { key: "amenities", dir: "desc" },
@@ -192,11 +192,13 @@ export async function mount(ctx) {
   const srcEl = mk("div");
   el.appendChild(srcEl);
   const drawSources = (dis) => {
-    srcEl.innerHTML = sourcesHtml(data, [...(won?.sources || []), "usrc_2020", "cdc_places", ...(dis?.sources || ["fema_declarations", "noaa_billions"])], [
-      `Faith: ${esc(lensFaith?.note || "counts adherents of congregations where they worship, not residents' beliefs.")}`,
-      `Amenities: ${esc(lensAmen?.note || "model-based estimates, not a happiness survey.")}`,
+    srcEl.innerHTML = sourcesHtml(data, [...(won?.sources || []), ...(lensFaith ? ["usrc_2020"] : []), ...(lensAmen ? ["cdc_places"] : []), ...(dis?.sources || [])], [
+      ...(lensFaith ? [`Faith: ${esc(lensFaith?.note || "counts adherents of congregations where they worship, not residents' beliefs.")}`] : []),
+      ...(lensAmen ? [`Amenities: ${esc(lensAmen?.note || "model-based estimates, not a happiness survey.")}`] : []),
+      ...(dis ? [
       "A FEMA declaration is an administrative act that unlocks federal aid, not a measure of damage; Connecticut's planning regions count a disaster declared for any old county they overlap, which can overstate them.",
       "NOAA billion-dollar events span several states: a state's cost is its share of the events that touched it, and state figures must not be added up.",
+      ] : []),
       "Park visits are counted differently by unit type, so parks are ranked only within their own rule. Landmarks are an editorial choice.",
       "University R&D includes medical schools; a few universities report together with their medical centre.",
     ]);
@@ -206,7 +208,7 @@ export async function mount(ctx) {
   // The disaster records arrive after the rest of the dashboard is up (the view may be gone by then).
   disastersP.then((dis) => {
     if (!active()) return;
-    if (!dis) dSec.innerHTML = `<p class="adv-empty">${tx(`disasters.json is not built.`)}</p>`;
+    if (!dis) (dSec.closest("section") || dSec).remove();
     else drawDisasters(dis);
     drawTiles(dis);
     drawSources(dis);
@@ -247,7 +249,7 @@ export async function mount(ctx) {
         { key: "name", label: tx("State"), align: "l", width: "minmax(0,1.4fr)", value: (r) => r.name, html: (r) => `${esc(r.name)}${r.row ? "" : ` <span class="sub">${tx(`off map`)}</span>`}` },
         { key: "fema", label: tx("FEMA"), short: "FEMA decl&shy;arations", value: (r) => r.fema, text: (r) => (fin(r.fema) ? int(r.fema) : "–") },
         { key: "nEvents", label: tx("$1B+ events"), short: "$1B+ events", value: (r) => r.nEvents, text: (r) => (fin(r.nEvents) ? int(r.nEvents) : "–"), title: tx(`NOAA billion-dollar events that touched the state, ${(noaa.years || []).join("–")}`) },
-        { key: "nCost", label: tx("Their cost"), short: "Its share of the cost", value: (r) => r.nCost, text: (r) => money(r.nCost), bar: { max: Math.max(...sRows.map((r) => r.nCost || 0), 1), color: "rgba(232,119,74,.3)" }, title: tx(`The state's share of those events' CPI-adjusted cost (${noaa.unit || "USD"})`) },
+        { key: "nCost", label: tx("Their cost"), short: tx("Its share of the cost"), value: (r) => r.nCost, text: (r) => money(r.nCost), bar: { max: Math.max(...sRows.map((r) => r.nCost || 0), 1), color: "rgba(232,119,74,.3)" }, title: tx(`The state's share of those events' CPI-adjusted cost (${noaa.unit || "USD"})`) },
       ],
       sort: { key: "nCost", dir: "desc" },
       onHover: (r) => link.hover(r?.row ? rowsHighlight(stLevel, [r.row], { dim: true }) : null),
@@ -309,7 +311,7 @@ export async function mount(ctx) {
     // NOAA by year and the costliest events.
     const years = noaa.national?.by_year || [];
     if (years.length) {
-      dSec.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${tx(`Billion-dollar disasters per year, ${(noaa.years || []).join("–")} (NOAA, ${esc(noaa.unit || "CPI-adjusted")})`)}</h4>`);
+      dSec.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${tx(`Billion-dollar disasters per year, ${(noaa.years || []).join("–")} (NOAA, ${esc(noaa.unit || tx("CPI-adjusted"))})`)}</h4>`);
       dSec.appendChild(columnChart(years, (y) => y.events, (y) => `${y.year}: ${y.events} events, ${money(y.cost_usd)}`));
       const worst = noaa.national?.costliest || [];
       if (worst.length) {

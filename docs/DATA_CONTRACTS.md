@@ -5,6 +5,29 @@ both sides. All coordinates are **map km**: Albers equal-area, origin top-left, 
 Per-cell arrays have length `grid.cols * grid.rows`, with index `row * cols + col` (pointy-top, odd-r layout, see
 `pipeline/core/hexgrid.py` ⇄ `web/js/hex.js`). `null` always means "no data". Never write `0` as a stand-in for "unknown".
 
+## Australian edition (ozciv)
+
+This repository is the Australian port. The file shapes below are unchanged, but the US vocabulary maps as follows;
+where a later section still says CBSA, county, FIPS, ACS, BEA or USD, read the Australian equivalent. Sections about
+sources and files this edition does not produce (wonders, districts, citizens, infrastructure, military, trade,
+disasters, faith, veterans) describe the original US edition and are optional or absent here.
+
+| Contract term | Australian meaning |
+|---|---|
+| state (`fips`, `abbr`) | the 8 ABS states/territories; `fips` = ASGS STE code `"1"`..`"8"`; `abbr` = NSW VIC QLD SA WA TAS NT ACT. `ranks` run 1..8 |
+| county (`geoid`) | an ABS SA4 region; `geoid` = SA4 code (digit string, 88 on the map). world.json `counties`, counties.json rows and cities.json `counties` use these codes |
+| city (`id`, CBSA) | an ABS Significant Urban Area; `id` = SUA code (digit string). `metro` = a major urban SUA |
+| capital | Canberra |
+| money | **AUD**, current dollars (nation.json `currency: "AUD"`). State gold = Gross State Product; city and region gold is a modelled share of the state's GSP (by 2021 Census personal income) |
+| Census vintage | 2021 Census General Community Profile (nation.json `year` = 2021); no ACS |
+| growth | 2021 → 2025 from ABS Estimated Resident Population (`growth_years = [2021, 2025]`; may end after `year`) |
+| `pop_series` | ABS ERP, 2021 … 2025 |
+| land cover | modelled from CHIRPS rainfall plus SUA outlines (`land_cover` source), not NLCD |
+
+**`*_zh` convention.** Any data file may carry an optional Traditional Chinese twin of a text field, named by appending
+`_zh` (`name_zh`, `label_zh`, `description_zh`, `unit_zh`, `unit_name_zh`). The client falls back to the base field
+when the twin is missing, so `*_zh` is never required and never changes the shape of the English fields.
+
 ## Pipeline conventions
 
 * **Sources** (`pipeline/sources/*.py`) are discovered automatically: any `Source` subclass with `info = SourceInfo(...)`.
@@ -79,7 +102,7 @@ A list sorted by population, descending:
 
 ```jsonc
 {
-  "id": "35620",                  // 5-digit CBSA code
+  "id": "1031",                   // SUA code (digit string); US edition: 5-digit CBSA code
   "name": "New York", "full": "New York-Newark-Jersey City, NY-NJ Metro Area",
   "states": ["NY", "NJ"], "metro": true, "capital": false,   // capital: the national capital (Washington)
   "x": 3912.1, "y": 1100.4,       // principal city's true position (map km)
@@ -140,7 +163,7 @@ Currently every city, every state and the nation have a rate. `check` fails if a
 
 A list in the same order as world.json `states`, each with the same economic fields as a city (`population`, `employed`,
 `yields`, `jobs`, medians, `unemployment`, `rent_burden`, `gdp`, …) plus `fips`, `abbr`, `name`,
-`growth`/`growth_years` (as above), `ranks: {yieldKey: 1..49}` (1 = largest), and `label: {x, y, angle, size}` (null
+`growth`/`growth_years` (as above), `ranks: {yieldKey: 1..N}` (1 = largest; N = 8 here, 49 in the US edition), and `label: {x, y, angle, size}` (null
 for a state without hexes, i.e. DC). `label` is an optional suggested anchor for the big state name: `angle` in degrees
 clockwise, `size` a suggested font height in map km, clamped to 14..110 km. The 14 km minimum can exceed very small
 states (RI, DE), so the frontend should still clamp or hide those labels. The frontend may compute its own.
@@ -172,8 +195,8 @@ Also, per state:
 
 ```jsonc
 {
-  "vintage": "ACS 2025 1-year", "year": 2025,
-  "gdp_vintage": "BEA CAGDP2, 2024",
+  "vintage": "2021 Census (9 August 2021), General Community Profile", "year": 2021, "currency": "AUD",   // US edition: "ACS 2025 1-year", 2025
+  "gdp_vintage": "ABS State Accounts 2025-26, current prices",
   "nation": { /* same economic shape as a city */ },
   "yields": [{"key": "food", "icon": "y-food", "emoji": "🌾", "label": "Food", "color": "#7fbf3f",
               "unit": "workers|usd", "description": "..."}],
@@ -187,7 +210,7 @@ Produced by `pipeline/build/lenses.py`.
 
 ```jsonc
 {
-  "vintage": "ACS 2024 5-year",
+  "vintage": "2021 Census, General Community Profile",
   "groups": [{"id": "people", "name": "People"}, {"id": "prosperity", "name": "Prosperity"}, {"id": "knowledge", "name": "Knowledge"},
              {"id": "life", "name": "Daily life"}, {"id": "land", "name": "Land"}],
   "lenses": [{
@@ -278,11 +301,11 @@ additive: oil and gas items each carry their whole play's area, so summing them 
 
 ## counties.json
 
-One row per county on the map (the lower 48 + DC, world.json `counties` order), **column-oriented**:
+One row per county on the map (US: the lower 48 + DC; AU: the 88 SA4 regions; world.json `counties` order), **column-oriented**:
 
 ```jsonc
 {
-  "vintage": "ACS 2024 5-year",
+  "vintage": "2021 Census, General Community Profile",
   "fields": [{"key": "population", "label": "Population", "format": "int", "unit": "people", "higher_is": "neutral",
               "source": "acs_5yr", "description": "..."}],    // one entry per column, in column order
   "columns": ["geoid", "name", "state", "population", "land_km2", "density", "income", "home_value", "poverty",
@@ -319,9 +342,9 @@ a `check(web_dir)` (see Pipeline conventions). Shared rules:
 * Top level always has `"version": 1`, `"vintage"` (a human string, or `{part: string}`), and `"sources": [source ids]`
   (sources.json ids, so the Almanac can cite them).
 * `cell` = a world.json cell index (pointy-top odd-r, `row * cols + col`); a site's `cell` is a US land cell (`owner >= 0`)
-  unless stated. `x`, `y` = map km. `county` = 5-digit GEOID from world.json `counties` (or null), `cbsa` = a cities.json
+  unless stated. `x`, `y` = map km. `county` = GEOID (5 digits in the US edition, SA4 code here) from world.json `counties` (or null), `cbsa` = a cities.json
   `id` (or null), `state` = postal abbr.
-* Money is **US dollars** (not thousands or millions) unless the key says otherwise (`_musd`); shares are 0..1 fractions;
+* Money is **US dollars** (US edition; **Australian dollars** here) (not thousands or millions) unless the key says otherwise (`_musd`); shares are 0..1 fractions;
   `null` = unknown, never `0`. A value that is a **lower bound** (suppressed parts left out) says so (`lower_bound: true`
   or a `suppressed` count).
 * Rules that pick things (districts, wonders, routes) are published inside the file as text (`rule` / `rules`) so the UI

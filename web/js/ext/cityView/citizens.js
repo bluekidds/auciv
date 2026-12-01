@@ -64,12 +64,12 @@ const PHRASE = {
 
 // Short legend labels (the file's labels are long).
 const SHORT = {
-  workforce: { executive: "Executives", engineer: "Engineers", scholar: "Teachers & arts", healer: "Health", service: "Service",
-    clerk: "Sales & office", farmer: "Farm", builder: "Builders", maker: "Makers & movers" },
-  age: { child: "Under 18", young: "18–34", midlife: "35–64", elder: "65+" },
-  commute: { drove_alone: "Drive alone", carpool: "Carpool", transit: "Transit", walk: "Walk", other: "Bike & other", home: "From home" },
-  education: { less_than_hs: "No diploma", high_school: "High school", some_college: "Some college", bachelors: "Bachelor's", graduate: "Graduate" },
-  nativity: { born_in_state: "This state", other_state: "Other state", native_abroad: "U.S. citizen abroad", foreign_born: "Other country" },
+  workforce: { executive: tx("Executives"), engineer: tx("Engineers"), scholar: tx("Teachers & arts"), healer: tx("Health"), service: tx("Service"),
+    clerk: tx("Sales & office"), farmer: tx("Farm"), builder: tx("Builders"), maker: tx("Makers & movers") },
+  age: { child: tx("Under 18"), young: "18–34", midlife: "35–64", elder: "65+" },
+  commute: { drove_alone: tx("Drive alone"), carpool: tx("Carpool"), transit: tx("Transit"), walk: tx("Walk"), other: tx("Bike & other"), home: tx("From home") },
+  education: { less_than_hs: tx("No diploma"), high_school: tx("High school"), some_college: tx("Some college"), bachelors: tx("Bachelor's"), graduate: tx("Graduate") },
+  nativity: { born_in_state: tx("This state"), other_state: tx("Other state"), native_abroad: tx("U.S. citizen abroad"), foreign_born: tx("Other country") },
 };
 
 /** Largest-remainder rounding of counts into n figures (the pipeline's method, for rows without figures). */
@@ -194,9 +194,9 @@ export function citizensHtml(m, data) {
     ? `<p class="cv-warn">${tx(`Micropolitan area: the 1-year survey's margins of error are large here, so read these figures as rough.`)}</p>` : "";
   return `
     <div class="cv-cz-top">
-      ${chip(med, usMed, (v) => v.toFixed(1), "median age", "Median age (ACS B01002)")}
-      ${chip(ba, usBa, (v) => pct(v, 0), "have a degree", "Adults 25+ with a bachelor's degree or higher (ACS C15003)")}
-      ${chip(fb, usFb, (v) => pct(v, 0), "born abroad", "Residents born in another country (ACS B05002)")}
+      ${chip(med, usMed, (v) => v.toFixed(1), "median age", tx("Median age (ACS B01002)"))}
+      ${chip(ba, usBa, (v) => pct(v, 0), "have a degree", tx("Adults 25+ with a bachelor's degree or higher (ACS C15003)"))}
+      ${chip(fb, usFb, (v) => pct(v, 0), "born abroad", tx("Residents born in another country (ACS B05002)"))}
     </div>
     ${great}
     ${unreliable}

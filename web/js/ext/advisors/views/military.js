@@ -17,8 +17,8 @@ const COMP_COLOR = {
   army_guard: "#d6b04a", air_guard: "#e6cf86", other: "#9a9aa8",
 };
 const COMP_SHORT = {
-  army: "Army", navy: "Navy", air_force: "Air Force", marines: "Marines", army_reserve: "Army Res.", navy_reserve: "Navy Res.",
-  air_force_reserve: "AF Res.", marine_reserve: "Marine Res.", army_guard: "Army Guard", air_guard: "Air Guard", other: "Other DoD",
+  army: tx("Army"), navy: tx("Navy"), air_force: tx("Air Force"), marines: tx("Marines"), army_reserve: tx("Army Res."), navy_reserve: tx("Navy Res."),
+  air_force_reserve: tx("AF Res."), marine_reserve: tx("Marine Res."), army_guard: tx("Army Guard"), air_guard: tx("Air Guard"), other: tx("Other DoD"),
 };
 const COMP_GROUPS = [
   { id: "active", label: tx("Active duty"), ids: ["army", "navy", "air_force", "marines"] },
@@ -26,7 +26,7 @@ const COMP_GROUPS = [
   { id: "guard", label: tx("National Guard"), ids: ["army_guard", "air_guard"] },
   { id: "other", label: tx("Other"), ids: ["other"] },
 ];
-const TIER_LABEL = { major: "Major", base: "Base", site: "Site" };
+const TIER_LABEL = { major: tx("Major"), base: tx("Base"), site: tx("Site") };
 const AREA_CAP = 3000; // km²: circles stop growing here (a few ranges are 10,000 km²+)
 const STEEL_RAMP = ["#141b26", "#2a3a52", "#46627f", "#6f91ad", "#a9c3d6", "#eef4f8"];
 const SPEND_RAMP = ["#1b1410", "#3e2a1c", "#6e4626", "#a66f34", "#d9a457", "#f8e2a6"];
@@ -213,7 +213,7 @@ export async function mount(ctx) {
     if (!abbr) { detail.innerHTML = ""; return; }
     if (!s) { detail.innerHTML = `<p class="adv-empty">${tx(`No defense figures for ${esc(stateName(abbr))}.`)}</p>`; return; }
     const p = s.personnel, sp = s.spending;
-    const branch = p ? [["Army", p.active?.army], ["Navy", p.active?.navy], ["Marine Corps", p.active?.marines], ["Air Force", p.active?.air_force], ["Space Force", p.active?.space_force], ["Coast Guard", p.active?.coast_guard]] : [];
+    const branch = p ? [[tx("Army"), p.active?.army], [tx("Navy"), p.active?.navy], [tx("Marine Corps"), p.active?.marines], [tx("Air Force"), p.active?.air_force], [tx("Space Force"), p.active?.space_force], [tx("Coast Guard"), p.active?.coast_guard]] : [];
     const nInst = insts.filter((it) => it.state === abbr).length;
     detail.innerHTML = `<div class="adv-card-detail">
       <h4 class="adv-h4">${esc(stateName(abbr))}</h4>
@@ -248,7 +248,7 @@ export async function mount(ctx) {
     searchText: (g) => g.row.name,
     columns: [
       { key: "name", label: tx("Metro"), align: "l", width: "minmax(0,1.8fr)", value: (g) => g.row.name, html: (g) => `${esc(g.row.name)} <span class="sub">${esc(g.row.sub)}</span>`, tip: (g) => `${g.row.name}: ${(g.installations || []).map((id) => instByKey.get(id)?.name || id).join(", ")}` },
-      { key: "tier", label: tx("Tier"), align: "l", width: "minmax(0,.8fr)", value: (g) => (g.tier === "fortress" ? 0 : 1), text: (g) => `${g.tier === "fortress" ? "Fortress" : "Garrison"}${g.naval ? " ⚓" : ""}` },
+      { key: "tier", label: tx("Tier"), align: "l", width: "minmax(0,.8fr)", value: (g) => (g.tier === "fortress" ? 0 : 1), text: (g) => `${g.tier === "fortress" ? tx("Fortress") : tx("Garrison")}${g.naval ? " ⚓" : ""}` },
       { key: "af", label: tx("In uniform"), value: (g) => g.armed_forces, text: (g) => count3(g.armed_forces), title: tx("Armed-forces residents 16+ (ACS 5-year, where they live)") },
       { key: "share", label: tx("Share"), value: (g) => g.share, text: (g) => pct(g.share), title: tx("Share of residents 16+ on active duty"), bar: { max: Math.max(...garrisons.map((g) => g.share || 0), 0.01), color: "rgba(135,150,171,.35)" } },
     ],
@@ -384,6 +384,6 @@ export async function mount(ctx) {
   };
 }
 
-const STATUS = { act: "Active", semi: "Semi-active", care: "Caretaker status" };
+const STATUS = { act: tx("Active"), semi: tx("Semi-active"), care: tx("Caretaker status") };
 const STATE_NAMES = { AK: "Alaska", HI: "Hawaii", PR: "Puerto Rico" };
 

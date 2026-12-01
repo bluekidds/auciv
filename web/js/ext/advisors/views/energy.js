@@ -48,7 +48,7 @@ export function mount(ctx) {
     { label: tx("Mapped power"), value: mw(totalMW), sub: tx(`${int(sites)} sites`) },
     { label: tx("Mines"), value: int(groups.find((g) => g.id === "mines")?.types.reduce((a, t) => a + (nat[t]?.count || 0), 0) || 0), sub: tx("above size thresholds") },
     { label: tx("Shale plays"), value: int((nat.oil?.count || 0) + (nat.gas?.count || 0)), sub: tx("oil & gas hexes") },
-  ]) + `<p class="adv-callout">${esc(res.summary?.note || "Totals of the mapped sites only.")}</p>`;
+  ]) + `<p class="adv-callout">${esc(res.summary?.note || tx("Totals of the mapped sites only."))}</p>`;
 
   // --- national mix ---------------------------------------------------------------------------------------------
   const mixBody = section(el, { title: tx("The national power mix"), kicker: tx("Mapped sites above thresholds"), note: tx("Capacity of the power sites on the map, by type. Small plants are not mapped, so this is <b>not</b> the country's total generating capacity: it shows where the large sites are and what they run on.") });
@@ -101,7 +101,7 @@ export function mount(ctx) {
   const range = slider.querySelector("input");
   range.addEventListener("input", () => {
     st.min = +range.value;
-    slider.querySelector("b").textContent = st.min ? `≥ ${int(st.min)} MW` : "Any size";
+    slider.querySelector("b").textContent = st.min ? `≥ ${int(st.min)} MW` : tx("Any size");
     slider.querySelector(".adv-min-note").hidden = !st.min;
     apply();
   });

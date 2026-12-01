@@ -15,17 +15,20 @@ import { icon } from "../../ui/icon.js";
 import { tx } from "../../i18n/phrases.js";
 
 export const ADVISORS = [
-  { id: "energy", name: tx("Energy & Resources"), role: "Minister of Power", color: "#d98a2b", dark: "#3a1f08", blurb: tx("Where the power comes from, and what lies underground."), load: () => import("./views/energy.js") },
-  { id: "economy", name: tx("Economy"), role: "Treasurer", color: "#c9a43a", dark: "#3a2c08", blurb: tx("Who makes what: GDP by industry and the metros that lead it."), load: () => import("./views/economy.js") },
-  { id: "people", name: tx("People"), role: "Keeper of the Census", color: "#c46a4f", dark: "#3a140c", blurb: tx("Where people live, where they are moving, how old and how new."), load: () => import("./views/people.js") },
-  { id: "prosperity", name: tx("Prosperity & Housing"), role: "Steward of the Hearth", color: "#3f9c82", dark: "#082a22", blurb: tx("Incomes, home prices, rents and who is being left behind."), load: () => import("./views/prosperity.js") },
-  { id: "knowledge", name: tx("Knowledge"), role: "Royal Scholar", color: "#4a86d6", dark: "#0a1c3a", blurb: tx("Degrees, broadband and the science workforce."), load: () => import("./views/knowledge.js") },
-  { id: "land", name: tx("Land"), role: "Surveyor General", color: "#6e9a3c", dark: "#18280a", blurb: tx("Forest, farmland, desert and city: what covers the country."), load: () => import("./views/land.js") },
-  { id: "military", name: tx("Military"), role: "General", color: "#8796ab", dark: "#141b26", blurb: tx("Bases and ranges, troops and defense dollars by state, and where veterans live."), load: () => import("./views/military.js") },
-  { id: "commerce", name: tx("Commerce"), role: "Master of Trade", color: "#2fa4b8", dark: "#062630", blurb: tx("The great freight routes between metros, and the busiest ports and airports."), load: () => import("./views/commerce.js") },
-  { id: "culture", name: tx("Culture"), role: "Keeper of Wonders", color: "#c25b9a", dark: "#2e0c22", blurb: tx("Wonders of the land, faith and wellbeing, and the disasters places endure."), load: () => import("./views/culture.js") },
-  { id: "explorer", name: tx("Explorer"), role: "Cartographer", color: "#9a7bc9", dark: "#1e1236", blurb: tx("Slice and dice every number: any level, any columns, any chart."), load: () => import("./views/explorer.js") },
+  { id: "energy", name: tx("Energy & Resources"), role: tx("Minister of Power"), color: "#d98a2b", dark: "#3a1f08", blurb: tx("Where the power comes from, and what lies underground."), load: () => import("./views/energy.js") },
+  { id: "economy", name: tx("Economy"), role: tx("Treasurer"), color: "#c9a43a", dark: "#3a2c08", blurb: tx("Who makes what: GDP by industry and the metros that lead it."), load: () => import("./views/economy.js") },
+  { id: "people", name: tx("People"), role: tx("Keeper of the Census"), color: "#c46a4f", dark: "#3a140c", blurb: tx("Where people live, where they are moving, how old and how new."), load: () => import("./views/people.js") },
+  { id: "prosperity", name: tx("Prosperity & Housing"), role: tx("Steward of the Hearth"), color: "#3f9c82", dark: "#082a22", blurb: tx("Incomes, home prices, rents and who is being left behind."), load: () => import("./views/prosperity.js") },
+  { id: "knowledge", name: tx("Knowledge"), role: tx("Royal Scholar"), color: "#4a86d6", dark: "#0a1c3a", blurb: tx("Degrees, broadband and the science workforce."), load: () => import("./views/knowledge.js") },
+  { id: "land", name: tx("Land"), role: tx("Surveyor General"), color: "#6e9a3c", dark: "#18280a", blurb: tx("Forest, farmland, desert and city: what covers the country."), load: () => import("./views/land.js") },
+  { id: "military", name: tx("Military"), role: tx("General"), color: "#8796ab", dark: "#141b26", blurb: tx("Bases and ranges, troops and defense dollars by state, and where veterans live."), load: () => import("./views/military.js") },
+  { id: "commerce", name: tx("Commerce"), role: tx("Master of Trade"), color: "#2fa4b8", dark: "#062630", blurb: tx("The great freight routes between metros, and the busiest ports and airports."), load: () => import("./views/commerce.js") },
+  { id: "culture", name: tx("Culture"), role: tx("Keeper of Wonders"), color: "#c25b9a", dark: "#2e0c22", blurb: tx("Wonders of the land, faith and wellbeing, and the disasters places endure."), load: () => import("./views/culture.js") },
+  { id: "explorer", name: tx("Explorer"), role: tx("Cartographer"), color: "#9a7bc9", dark: "#1e1236", blurb: tx("Slice and dice every number: any level, any columns, any chart."), load: () => import("./views/explorer.js") },
 ];
+// Advisors whose data files may be absent (the Australian build has no military / freight / disaster data): an advisor
+// is dropped from the tabs and the council when none of its `needs` files exist.
+const NEEDS = { energy: ["resources"], military: ["military"], commerce: ["trade", "infrastructure"], culture: ["wonders", "disasters"] };
 const byId = new Map(ADVISORS.map((a) => [a.id, a]));
 // The council picker groups its advisors (any advisor not listed here is added to the last group).
 const COUNCIL = (() => {
@@ -51,7 +54,14 @@ function injectCss() {
   document.head.appendChild(l);
 }
 
-export function install(app) {
+export async function install(app) {
+  for (const [id, files] of Object.entries(NEEDS)) {
+    const got = await Promise.all(files.map((f) => app.loadData(f).catch(() => null)));
+    if (got.some(Boolean)) continue;
+    const k = ADVISORS.findIndex((a) => a.id === id);
+    if (k >= 0) ADVISORS.splice(k, 1);
+    byId.delete(id);
+  }
   injectCss();
   let data = null, dataP = null;
   let dock = null;
@@ -247,7 +257,7 @@ export function install(app) {
   function councilHtml() {
     return `<div class="adv-title council"><div class="adv-titles"><div class="adv-kind">${tx(`Your council`)}</div><h2>${tx(`Advisors`)}</h2>
       <p>${tx(`Each advisor opens a dashboard on one part of the real economy. Hover anything to see it on the map; hover the map to find it in the charts; click to drill in.`)}</p></div></div>
-      ${COUNCIL.map((g) => `<h4 class="adv-council-h">${esc(g.label)}</h4><div class="adv-council">${g.ids.map((id) => byId.get(id)).filter(Boolean).map((a) => `<button type="button" class="adv-card" data-adv="${a.id}" style="--adv:${a.color}">
+      ${COUNCIL.filter((g) => g.ids.some((id) => byId.has(id))).map((g) => `<h4 class="adv-council-h">${esc(g.label)}</h4><div class="adv-council">${g.ids.map((id) => byId.get(id)).filter(Boolean).map((a) => `<button type="button" class="adv-card" data-adv="${a.id}" style="--adv:${a.color}">
         ${emblem(a, 48)}<span class="t"><span class="r">${esc(a.role)}</span><b>${esc(a.name)}</b><span class="d">${esc(a.blurb)}</span></span></button>`).join("")}</div>`).join("")}
       <p class="adv-note pad">${tx(`All figures are public data: Census ACS and population estimates, BEA GDP, BLS QCEW, EIA and MSHA site lists, USGS land cover, DoD installation and spending files, FHWA freight flows, USACE and FAA traffic, NPS visits, NSF research spending, the U.S. Religion Census, CDC PLACES, FEMA and NOAA. Each dashboard lists its sources and caveats at the bottom.`)}</p>`;
   }

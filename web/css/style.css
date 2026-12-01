@@ -552,3 +552,4 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
 .btn-lang { min-width: 34px; font-weight: 600; letter-spacing: .02em; }
 /* Chinese text needs less tracking than the spaced Latin small-caps look */
 html[lang="zh-Hant"] .brand, html[lang="zh-Hant"] .yr-head h2, html[lang="zh-Hant"] .yr-tabs button, html[lang="zh-Hant"] .sp-title { letter-spacing: .06em; }
+#btn-codex { text-decoration: none; display: inline-flex; align-items: center; }

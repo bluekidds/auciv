@@ -21,11 +21,11 @@ const FALLBACK = {
   aqueduct: ["i-utilities", "💧"],
 };
 const SHORT = {
-  campus: "Campus", commercial_hub: "Commerce", industrial_zone: "Industry", harbor: "Harbor", theater_square: "Theater",
-  entertainment_complex: "Leisure", aerodrome: "Aerodrome", government_plaza: "Gov. plaza", encampment: "Encampment",
-  aqueduct: "Aqueduct",
+  campus: tx("Campus"), commercial_hub: tx("Commerce"), industrial_zone: tx("Industry"), harbor: tx("Harbor"), theater_square: tx("Theater"),
+  entertainment_complex: tx("Leisure"), aerodrome: tx("Aerodrome"), government_plaza: tx("Gov. plaza"), encampment: tx("Encampment"),
+  aqueduct: tx("Aqueduct"),
 };
-const TIER = { garrison: "Garrison", fortress: "Fortress" };
+const TIER = { garrison: tx("Garrison"), fortress: tx("Fortress") };
 
 const catCache = new WeakMap();
 function catalog(ddata) {
@@ -71,8 +71,8 @@ export function cityDistricts(ddata, mil, id) {
   if (mc && !out.some((d) => d.id === "encampment")) {
     const c = cat.get("encampment") || {};
     out.push({
-      id: "encampment", name: c.name || "Encampment", color: c.color || "#8a4a3a", icon: iconFor("encampment", c), emoji: "⛺",
-      cat: c, lq: null, emp: null, short: TIER[mc.tier] || "Encampment", mapLq: null, military: mc, militaryOnly: true,
+      id: "encampment", name: c.name || tx("Encampment"), color: c.color || "#8a4a3a", icon: iconFor("encampment", c), emoji: "⛺",
+      cat: c, lq: null, emp: null, short: TIER[mc.tier] || tx("Encampment"), mapLq: null, military: mc, militaryOnly: true,
     });
   }
   for (const d of out) {
@@ -126,7 +126,7 @@ function districtCard(d, row, ddata, mil) {
   if (d.sub && d.subName) {
     // the speciality's own withheld flag (districts.json sub_lower_bound; older files: the top-industries row)
     const slb = d.sub_lower_bound ?? !!(row?.top || []).find((t) => t.naics === d.sub)?.lower_bound;
-    spec = `<p class="cv-dc-sub">${d.via === "specialty" ? "Qualifies through" : "Strongest speciality"}: <b>${esc(d.subName)}</b> ${lqTag(d.sub_lq, slb, slb ? `Location quotient: at least ${d.sub_lq.toFixed(2)}× the national share (BLS withheld part of it, so it is a lower bound)` : undefined)}${
+    spec = `<p class="cv-dc-sub">${d.via === "specialty" ? "Qualifies through" : tx("Strongest speciality")}: <b>${esc(d.subName)}</b> ${lqTag(d.sub_lq, slb, slb ? `Location quotient: at least ${d.sub_lq.toFixed(2)}× the national share (BLS withheld part of it, so it is a lower bound)` : undefined)}${
       d.sub_emp != null ? ` <small>${tx(`${ge(slb)}${compact(d.sub_emp)} jobs`)}</small>` : ""}${
       d.via === "specialty" && d.lq != null ? `<br><small>${tx(`The district's industries as a whole are ${d.lq.toFixed(2)}× the national share; this speciality alone passes the rule.`)}</small>` : ""}</p>`;
   }

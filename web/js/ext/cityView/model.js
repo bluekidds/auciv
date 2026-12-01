@@ -3,42 +3,43 @@
 import { t, dataName } from "../../i18n.js";
 import { tOr } from "../../i18n/dom.js";
 import { industryName } from "../../format.js";
+import { tx } from "../../i18n/phrases.js";
 
 export const indShort = (key) => tOr(`ind.${key}`, INDUSTRY[key]?.short || key);
 export const landLabel = (g) => tOr(`land.${g.key}`, g.label);
 
 // Industry → short label, district colour (the medallion behind its icon) and icon id (icons.js i-<key>).
 export const INDUSTRY = {
-  agriculture: { short: "Agriculture", color: "#4f7a2a" },
-  mining: { short: "Mining", color: "#6a5038" },
-  construction: { short: "Construction", color: "#8a5426" },
-  manufacturing: { short: "Manufacturing", color: "#9a5a22" },
-  wholesale: { short: "Wholesale", color: "#7a6420" },
-  retail: { short: "Retail", color: "#8a6a1e" },
-  transportation: { short: "Logistics", color: "#3d5f73" },
-  utilities: { short: "Utilities", color: "#2a5f86" },
-  information: { short: "Information", color: "#25557e" },
-  finance: { short: "Finance", color: "#7a6420" },
-  real_estate: { short: "Real estate", color: "#6b4a2f" },
-  professional: { short: "Professional", color: "#2b4f8a" },
-  management: { short: "Management", color: "#4a4a7a" },
-  admin: { short: "Admin services", color: "#4b5a68" },
-  education: { short: "Education", color: "#2a3f7a" },
-  health: { short: "Health care", color: "#7a2f2f" },
-  arts: { short: "Arts", color: "#5b3a7e" },
-  accommodation: { short: "Hospitality", color: "#6e3a5e" },
-  other: { short: "Other services", color: "#4b4b4b" },
-  public_admin: { short: "Government", color: "#3a5a4a" },
-  government: { short: "Government", color: "#3a5a4a" },
+  agriculture: { short: tx("Agriculture"), color: "#4f7a2a" },
+  mining: { short: tx("Mining"), color: "#6a5038" },
+  construction: { short: tx("Construction"), color: "#8a5426" },
+  manufacturing: { short: tx("Manufacturing"), color: "#9a5a22" },
+  wholesale: { short: tx("Wholesale"), color: "#7a6420" },
+  retail: { short: tx("Retail"), color: "#8a6a1e" },
+  transportation: { short: tx("Logistics"), color: "#3d5f73" },
+  utilities: { short: tx("Utilities"), color: "#2a5f86" },
+  information: { short: tx("Information"), color: "#25557e" },
+  finance: { short: tx("Finance"), color: "#7a6420" },
+  real_estate: { short: tx("Real estate"), color: "#6b4a2f" },
+  professional: { short: tx("Professional"), color: "#2b4f8a" },
+  management: { short: tx("Management"), color: "#4a4a7a" },
+  admin: { short: tx("Admin services"), color: "#4b5a68" },
+  education: { short: tx("Education"), color: "#2a3f7a" },
+  health: { short: tx("Health care"), color: "#7a2f2f" },
+  arts: { short: tx("Arts"), color: "#5b3a7e" },
+  accommodation: { short: tx("Hospitality"), color: "#6e3a5e" },
+  other: { short: tx("Other services"), color: "#4b4b4b" },
+  public_admin: { short: tx("Government"), color: "#3a5a4a" },
+  government: { short: tx("Government"), color: "#3a5a4a" },
 };
 export const industryIcon = (k) => `i-${k === "government" ? "public_admin" : k}`;
 
 // Land-use groups shown as a hex's "tile yield" (world.json pct keys → group). Cover ids give the map colour.
 export const LAND = [
-  { key: "built", label: "Built-up", icon: "l-developed", cover: 9, keys: ["developed"] },
-  { key: "farm", label: "Farmland", icon: "l-farmland", cover: 7, keys: ["crop", "pasture"] },
-  { key: "forest", label: "Forest", icon: "l-forest", cover: 3, keys: ["forest"] },
-  { key: "open", label: "Open land", icon: null, cover: 4, keys: ["grass", "shrub", "wetland"] },
+  { key: "built", label: tx("Built-up"), icon: "l-developed", cover: 9, keys: ["developed"] },
+  { key: "farm", label: tx("Farmland"), icon: "l-farmland", cover: 7, keys: ["crop", "pasture"] },
+  { key: "forest", label: tx("Forest"), icon: "l-forest", cover: 3, keys: ["forest"] },
+  { key: "open", label: tx("Open land"), icon: null, cover: 4, keys: ["grass", "shrub", "wetland"] },
 ];
 
 const sum = (o) => Object.values(o || {}).reduce((a, v) => a + (Number.isFinite(v) ? v : 0), 0);

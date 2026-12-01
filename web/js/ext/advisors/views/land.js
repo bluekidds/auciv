@@ -61,7 +61,7 @@ export function mount(ctx) {
   cBody.appendChild(pinInfo);
   const lensRow = document.createElement("div");
   lensRow.className = "adv-row";
-  for (const [id, label] of [["forest", "Forest lens"], ["farmland", "Farmland lens"], ["developed", "Built-up lens"]]) {
+  for (const [id, label] of [["forest", tx("Forest lens")], ["farmland", tx("Farmland lens")], ["developed", tx("Built-up lens")]]) {
     const b = lensButton(app, id, label);
     if (b) lensRow.appendChild(b);
   }
@@ -140,7 +140,7 @@ export function mount(ctx) {
 
   // --- who works the land ---------------------------------------------------------------------------------------
   const food = app.data.nation.yields?.find((y) => y.key === "food");
-  const fBody = section(el, { title: tx("Who works the land"), note: tx(`${esc(food?.description || "Workers in agriculture, forestry, fishing & hunting.")} Ranked by share of the employed.`) });
+  const fBody = section(el, { title: tx("Who works the land"), note: tx(`${esc(food?.description || tx("Workers in agriculture, forestry, fishing & hunting."))} Ranked by share of the employed.`) });
   const fHost = document.createElement("div");
   let fLevel = "states";
   segmented(fBody, { label: tx("Areas"), value: fLevel, options: [{ value: "states", label: tx("States") }, { value: "metros", label: tx("Metros") }], onChange: (v) => { fLevel = v; drawFood(); } });
@@ -162,7 +162,7 @@ export function mount(ctx) {
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["nlcd", "acs_1yr"], [
     "Land cover is NLCD 2021 resampled to about 2 km, so small features (a river valley's farms, a small town) blur into their surroundings.",
     "Grassland includes lawns and parks (NLCD developed open space); built-up counts only low to high-intensity development.",
-    "Farm workers are counted where they live (ACS) and include forestry and fishing.",
+    tx("Farm workers are counted where they live (ACS) and include forestry and fishing."),
   ]));
 
   return {

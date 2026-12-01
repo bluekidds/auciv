@@ -47,7 +47,7 @@ export function mount(ctx) {
   });
 
   // --- science yield --------------------------------------------------------------------------------------------
-  const sBody = section(el, { title: tx("The Science yield"), note: tx(`${esc(sci?.description || "Workers in professional, scientific & technical services and information.")} Metros of ${count3(METRO_MIN)}+ people for the share ranking.`) });
+  const sBody = section(el, { title: tx("The Science yield"), note: tx(`${esc(sci?.description || tx("Workers in professional, scientific & technical services and information."))} Metros of ${count3(METRO_MIN)}+ people for the share ranking.`) });
   const sHost = document.createElement("div");
   let mode = "share";
   segmented(sBody, { label: tx("Rank by"), value: mode, options: [{ value: "share", label: tx("Share of jobs") }, { value: "abs", label: tx("Most workers") }], onChange: (v) => { mode = v; drawSci(); } });
@@ -93,7 +93,7 @@ export function mount(ctx) {
     x: { label: tx("Adults with a degree"), fmt: (v) => fmtShort("pct", v) },
     y: { label: tx("Median household income"), fmt: money, log: true },
     size: { label: tx("Population"), fmt: count3, max: 14, min: 1.4 },
-    color: (c) => bbColor(c), colorLabel: "Broadband", colorFmt: (v) => pct(v),
+    color: (c) => bbColor(c), colorLabel: tx("Broadband"), colorFmt: (v) => pct(v),
     onHover: (p) => link.hover(p ? rowsHighlight(lv(), [p.row]) : null),
     onClick: (p) => lv().focus(p.row),
     onBrush: (set) => {

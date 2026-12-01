@@ -22,6 +22,7 @@ const ROWS = () => [
     [["R"], t("help.resources")],
   ]],
   [t("help.panels"), [
+    [[t("topbar.codex")], t("help.codex")],
     [["?"], t("help.this")],
     [["Esc"], t("help.esc")],
   ]],
