@@ -1,4 +1,4 @@
-"""counties.json: one row per SA4 region (the map's "counties"), column-oriented, from the 2021 Census."""
+"""counties.json: one row per SA2 area (the map's "counties"; ~2,400, grouped into SA4 regions), column-oriented, 2021 Census."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def F(key, label, fmt, unit, desc, label_zh, desc_zh="", higher="neutral", sourc
 
 def build() -> None:
     world = load_interim("_world")
-    asgs = {r["geoid"]: r for r in load_interim("abs_asgs")["regions"]}
+    asgs = {r["geoid"]: r for r in load_interim("abs_asgs")["sa2"]}
     census_p = load_interim_payload("abs_census")
     census = census_p["data"]
     cities = json.loads((WEB_DATA / "cities.json").read_text())
@@ -38,11 +38,13 @@ def build() -> None:
         for cell in c["footprint"]:
             city_of_cell[cell] = c["id"]
 
-    cols = ["geoid", "name", "state", "population", "land_km2", "density", *METRICS.keys(), *PCT_KEYS, "cbsa", "cell"]
+    cols = ["geoid", "name", "state", "sa4", "sa4_name", "population", "land_km2", "density", *METRICS.keys(), *PCT_KEYS, "cbsa", "cell"]
     fields = [
-        F("geoid", "SA4 code", "text", "", "ABS Statistical Area Level 4 code (ASGS 2021).", "SA4 代碼"),
-        F("name", "Region", "text", "", "SA4 region name.", "區域"),
+        F("geoid", "SA2 code", "text", "", "ABS Statistical Area Level 2 code (ASGS 2021).", "SA2 代碼"),
+        F("name", "Area", "text", "", "SA2 area name (a suburb, town or rural district).", "地區"),
         F("state", "State", "text", "", "State or territory.", "州／領地"),
+        F("sa4", "SA4 code", "text", "", "The SA4 region the area belongs to.", "SA4 代碼"),
+        F("sa4_name", "Region", "text", "", "SA4 region name.", "區域"),
         F("population", "Population", "int", "people", "Usual residents, 2021 Census G01.", "人口", "常住人口，2021 年人口普查 G01。"),
         F("land_km2", "Area", "km2", "km²", "Area of the region (ABS, Albers).", "面積", "區域面積（ABS，Albers 投影）。", source="abs_asgs"),
         F("density", "Density", "float", "people / km²", "Population ÷ area.", "人口密度", "人口 ÷ 面積。"),
@@ -56,13 +58,18 @@ def build() -> None:
     fields.append(F("cell", "Hex", "int", "", "A representative land hex of the region.", "代表格"))
 
     pct = world.get("pct")
+    cells_of: dict[int, list] = {}
+    for i, smp in enumerate(samples):
+        for x in smp:
+            if x >= 0:
+                cells_of.setdefault(x, []).append(i)
     rows = []
     for k, geoid in enumerate(world["counties"]):
         meta = asgs[geoid]
-        rec = census["SA4"].get(geoid, {})
+        rec = census["SA2"].get(geoid, {})
         p = rec.get("G01.Tot_P_P")
         area = meta.get("area_km2")
-        cells = [i for i, s in enumerate(samples) for x in s if x == k]
+        cells = cells_of.get(k, [])
         cnt = Counter(cells)
         land = {}
         for key in PCT_KEYS:
@@ -78,9 +85,9 @@ def build() -> None:
             c0 = grid.cell_at(x, y)
             rep = c0 if c0 >= 0 and owner[c0] >= 0 else None
         vals = region_values(rec)
-        rows.append([geoid, meta["name"], abbr.get(meta["state_fips"]), p, round(area, 1) if area else None,
+        rows.append([geoid, meta["name"], abbr.get(meta["state_fips"]), meta.get("sa4"), meta.get("sa4_name"), p, round(area, 1) if area else None,
                      round(p / area, 2) if p and area else None, *[vals[key] for key in METRICS], *[land[k] for k in PCT_KEYS],
                      cbsa, rep])
-    write_web("counties.json", {"vintage": census_p.get("vintage") or "2021 Census", "unit_name": "SA4 region",
-                                "unit_name_zh": "SA4 區域", "fields": fields, "columns": cols, "rows": rows})
-    print(f"    {len(rows)} SA4 regions")
+    write_web("counties.json", {"vintage": census_p.get("vintage") or "2021 Census", "unit_name": "SA2 area",
+                                "unit_name_zh": "SA2 地區", "fields": fields, "columns": cols, "rows": rows})
+    print(f"    {len(rows)} SA2 areas")

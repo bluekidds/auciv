@@ -155,13 +155,13 @@ class AbsErp(Source):
         return rel
 
     def fetch(self, force=False):
-        for region in ("AUS", "STE", "SA4"):
+        for region in ("AUS", "STE", "SA4", "SA2"):
             self.download(API.format(region=region, start=BASE_YEAR), f"erp_{region}.csv", force=force, headers=CSV_HEADERS)
         self._sua_rel()
 
     def process(self):
         parts = {}
-        for region in ("AUS", "STE", "SA4"):
+        for region in ("AUS", "STE", "SA4", "SA2"):
             parts[region] = parse_api_csv((self.raw_dir / f"erp_{region}.csv").read_text("utf-8-sig"))
         aus = parts["AUS"]["AUS"]
         end = max(int(y) for y in aus)
@@ -170,12 +170,13 @@ class AbsErp(Source):
         ste = {k: v for k, v in parts["STE"].items() if k in STATES}
         out = {
             "vintage": f"ABS ERP ASGS 2021, 30 June {BASE_YEAR}-{end}",
-            "_files": ["erp_AUS.csv", "erp_STE.csv", "erp_SA4.csv", sua_rel],
+            "_files": ["erp_AUS.csv", "erp_STE.csv", "erp_SA4.csv", "erp_SA2.csv", sua_rel],
             "base_year": BASE_YEAR,
             "end_year": end,
             "AUS": {"AUS": restrict({"AUS": aus}, BASE_YEAR, end)["AUS"]},
             "STE": restrict(ste, BASE_YEAR, end),
             "SA4": restrict(parts["SA4"], BASE_YEAR, end),
+            "SA2": restrict(parts["SA2"], BASE_YEAR, end),
             "SUA": restrict(sua, BASE_YEAR, end),
         }
         print(f"    ERP {BASE_YEAR}-{end}: {len(out['STE'])} states, {len(out['SA4'])} SA4, {len(out['SUA'])} SUA")

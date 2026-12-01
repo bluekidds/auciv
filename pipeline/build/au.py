@@ -321,6 +321,7 @@ def region_values(rec: dict) -> dict:
     for key, (fn, _lid, meta) in METRICS.items():
         v = fn(rec) if rec else None
         if v is not None:
-            v = round(v, 4) if meta["format"] == "pct" else round(v, 1)
+            # ABS perturbs small counts, so a ratio in a tiny area can exceed 1: clamp shares to 0..1.
+            v = round(min(1.0, max(0.0, v)), 4) if meta["format"] == "pct" else round(v, 1)
         out[key] = v
     return out

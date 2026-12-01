@@ -252,7 +252,7 @@ def build() -> None:
     lc = load_interim("land_cover")
 
     states = sorted(bounds["states"], key=lambda s: int(s["fips"]))  # ABS order: NSW, VIC, QLD, SA, WA, TAS, NT, ACT
-    counties = sorted(bounds["regions"], key=lambda c: c["geoid"])  # SA4 regions play the role of counties
+    counties = sorted(bounds["sa2"], key=lambda c: c["geoid"])  # SA2 areas play the role of counties
 
     # Projection: fit the mainland and Tasmania with a margin.
     probe = MapProjection(0, 0, 0)
@@ -273,7 +273,7 @@ def build() -> None:
         return Shape([[proj(lon, lat) for lon, lat in r] for r in rings])
 
     state_idx = ShapeIndex([shape(s["rings"]) for s in states])
-    county_idx = ShapeIndex([shape(c["rings"]) for c in counties], cell_km=60)
+    county_idx = ShapeIndex([shape(c["rings"]) for c in counties], cell_km=20)
     foreign_idx = ShapeIndex([shape(c["rings"]) for c in ne["countries"]], cell_km=200)
     lake_idx = ShapeIndex([shape(l["rings"]) for l in ne["lakes"]])
 
@@ -473,14 +473,16 @@ def build() -> None:
 
     by_river: dict[tuple, list] = {}
     for r in ne["rivers"]:
-        if r["rank"] > 8:
+        if r["rank"] > 11:  # Natural Earth 1:10m + the Australia supplement (ranks 10-11 are its regional rivers)
             continue
         line = [proj(lon, lat) for lon, lat in r["line"]]
         if (r.get("featurecla") or "").startswith("Lake Centerline"):
             parts = [run for p in clip_polyline(line, width, height) for run in land_runs(p, on_land)]
         else:
             parts = clip_polyline(line, width, height)
-        by_river.setdefault((r["name"], r["rank"]), []).extend(parts)
+        if not r["name"]:
+            continue  # unnamed channels clutter the map and can't be labelled
+        by_river.setdefault((r["name"], int(r["rank"])), []).extend(parts)
     rivers = []
     for (name, rank), parts in by_river.items():
         for piece in join_lines(parts):
@@ -519,7 +521,7 @@ def build() -> None:
             "pct": pct,
             "tables": tables,
             "states": states_out,
-            "counties": [{"geoid": c["geoid"], "name": c["name"]} for c in counties],
+            "counties": [{"geoid": c["geoid"], "name": c["name"], "sa4": c.get("sa4")} for c in counties],
             "rivers": rivers,
         },
     )

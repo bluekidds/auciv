@@ -15,7 +15,7 @@ import zipfile
 from ..core.source import Source, SourceInfo
 
 URL = "https://www.abs.gov.au/census/find-census-data/datapacks/download/2021_GCP_{geo}_for_AUS_short-header.zip"
-GEOS = {"AUS": "AUS_CODE_2021", "STE": "STE_CODE_2021", "SA4": "SA4_CODE_2021", "SUA": "SUA_CODE_2021"}
+GEOS = {"AUS": "AUS_CODE_2021", "STE": "STE_CODE_2021", "SA4": "SA4_CODE_2021", "SA2": "SA2_CODE_2021", "SUA": "SUA_CODE_2021"}
 
 # table → which columns to keep ("all", "P" = persons columns, or a predicate)
 TABLES = {

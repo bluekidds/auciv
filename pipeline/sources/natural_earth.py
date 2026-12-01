@@ -19,7 +19,7 @@ class NaturalEarth(Source):
         used_for=["Foreign land (Indonesia, Papua New Guinea, Timor-Leste)", "Lakes", "Rivers"],
     )
 
-    FILES = ["ne_50m_admin_0_countries", "ne_50m_lakes", "ne_50m_rivers_lake_centerlines"]
+    FILES = ["ne_50m_admin_0_countries", "ne_50m_lakes", "ne_10m_rivers_lake_centerlines", "ne_10m_rivers_australia"]
 
     def _path(self, name):
         return f"{TAG}/{name}.geojson"
@@ -47,7 +47,7 @@ class NaturalEarth(Source):
             if rings and bbox_intersects(rings[0], BBOX):
                 lakes.append({"name": f["properties"].get("name"), "rings": rings})
         rivers = []
-        for f in self._features("ne_50m_rivers_lake_centerlines"):
+        for f in self._features("ne_10m_rivers_lake_centerlines") + self._features("ne_10m_rivers_australia"):
             p = f["properties"]
             for line in geojson_lines(f["geometry"]):
                 if bbox_intersects(line, BBOX):

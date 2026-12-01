@@ -1,6 +1,6 @@
 """ABS Australian Statistical Geography Standard (ASGS) Edition 3 (2021) boundaries.
 
-States and territories (STE), Statistical Areas Level 4 (SA4, the map's "regions") and Significant Urban Areas
+States and territories (STE), Statistical Areas Level 2 and 4 (SA2, the map's "regions", grouped into SA4) and Significant Urban Areas
 (SUA, the map's cities), fetched as generalised GeoJSON from the ABS ArcGIS REST services.
 """
 
@@ -12,6 +12,10 @@ from ..core.source import Source, SourceInfo
 BASE = "https://geo.abs.gov.au/arcgis/rest/services/ASGS2021/{layer}/MapServer/1/query"
 QUERY = "?where=1%3D1&outFields=*&outSR=4326&f=geojson&maxAllowableOffset=0.01&geometryPrecision=4&returnGeometry=true"
 LAYERS = ["STE", "SA4", "SUA"]
+SA2_QUERY = ("?where=1%3D1&outFields=sa2_code_2021,sa2_name_2021,sa3_code_2021,sa4_code_2021,sa4_name_2021,"
+             "state_code_2021,area_albers_sqkm&outSR=4326&f=geojson&maxAllowableOffset=0.01&geometryPrecision=4"
+             "&returnGeometry=true&orderByFields=sa2_code_2021")
+SA2_PAGES = [0, 2000]
 
 # STE code → postal-style abbreviation and Traditional Chinese name.
 STATES = {
@@ -59,6 +63,9 @@ class AbsAsgs(Source):
     def fetch(self, force=False):
         for layer in LAYERS:
             self.download(BASE.format(layer=layer) + QUERY, f"{layer}_2021_gen.geojson", force=force)
+        for k, off in enumerate(SA2_PAGES):  # 2,473 SA2s; the service returns at most 2,000 per request
+            self.download(BASE.format(layer="SA2") + SA2_QUERY + f"&resultOffset={off}&resultRecordCount=2000",
+                          f"SA2_2021_gen_{k}.geojson", force=force)
 
     def process(self):
         states = []
@@ -86,9 +93,21 @@ class AbsAsgs(Source):
             if not rings or name.startswith("Not in any") or name.startswith("Migratory") or name.startswith("No usual"):
                 continue
             urban.append({"code": p["sua_code_2021"], "name": name, "area_km2": p.get("area_albers_sqkm"), "rings": rings})
+        sa2 = []
+        for k in range(len(SA2_PAGES)):
+            for f in load_geojson(self.raw_dir / f"SA2_2021_gen_{k}.geojson"):
+                p = f["properties"]
+                rings = _rings(f)
+                if p["state_code_2021"] not in STATES or not rings:
+                    continue
+                sa2.append({"geoid": p["sa2_code_2021"], "name": p["sa2_name_2021"], "state_fips": p["state_code_2021"],
+                            "sa4": p["sa4_code_2021"], "sa4_name": p["sa4_name_2021"], "area_km2": p.get("area_albers_sqkm"),
+                            "rings": rings})
+        print(f"    {len(states)} states, {len(regions)} SA4, {len(sa2)} SA2, {len(urban)} SUA")
         return {
             "vintage": "ASGS Edition 3 (2021)",
-            "_files": [f"{layer}_2021_gen.geojson" for layer in LAYERS],
+            "_files": [f"{layer}_2021_gen.geojson" for layer in LAYERS] + [f"SA2_2021_gen_{k}.geojson" for k in range(len(SA2_PAGES))],
+            "sa2": sa2,
             "states": states,
             "regions": regions,
             "urban": urban,

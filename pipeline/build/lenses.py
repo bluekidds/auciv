@@ -14,9 +14,10 @@ from collections import Counter
 from ..core.hexgrid import HexGrid
 from ..core.paths import WEB_DATA
 from ..core.store import load_interim, load_interim_payload, write_web
-from .au import METRICS, region_values
+from .au import METRICS, Geo, interior_point, region_values
+from .cities import nearest_free_land
 
-REQUIRES = ["_world", "abs_census", "cities.json"]
+REQUIRES = ["_world", "abs_asgs", "abs_census", "cities.json"]
 PRODUCES = ["lenses.json"]
 
 GROUPS = [
@@ -28,8 +29,8 @@ GROUPS = [
 ]
 DOMAIN_NOTE = " Colours span the 2nd–98th percentile of hexes; values beyond are drawn at the end colours."
 DOMAIN_NOTE_ZH = "顏色涵蓋各格第 2 至第 98 百分位，超出範圍的值以兩端顏色顯示。"
-REGION_NOTE = "Values are SA4-region averages: a large outback region shows one value across all its hexes."
-REGION_NOTE_ZH = "數值為 SA4 區域平均：大型內陸區域的所有格子顯示同一數值。"
+REGION_NOTE = "Values are SA2-area averages (suburbs and towns); a large outback area shows one value across its hexes."
+REGION_NOTE_ZH = "數值為 SA2 地區（郊區與城鎮）平均；大型內陸地區的格子顯示同一數值。"
 
 LAND_LENSES = {
     "forest": (["forest"], {"name": "Forest", "name_zh": "森林", "icon": "l-forest", "emoji": "🌳",
@@ -77,10 +78,27 @@ def build() -> None:
     regions = world["counties"]
     hex_area = 1.5 * math.sqrt(3) * grid.radius**2
 
-    recs = [census["SA4"].get(g, {}) for g in regions]
+    recs = [census["SA2"].get(g, {}) for g in regions]
     pop = [r.get("G01.Tot_P_P") or 0 for r in recs]
     vals = [region_values(r) for r in recs]
     hits = Counter(k for s in samples for k in s if k >= 0)
+    # Small areas (inner suburbs) that no sample point hits join the hex at their interior point, as an extra sample.
+    geo = Geo(world)
+    asgs = {r["geoid"]: r for r in load_interim("abs_asgs")["sa2"]}
+    samples = [list(s) for s in samples]
+    attached = 0
+    for k, g in enumerate(regions):
+        if hits[k] or not pop[k] or g not in asgs:
+            continue
+        x, y = interior_point(geo.shape(asgs[g]["rings"]))
+        c = grid.cell_at(x, y)
+        if c < 0 or not samples[c]:
+            c = nearest_free_land(geo, x, y, set())
+        if c is not None and c >= 0 and samples[c]:
+            samples[c].append(k)
+            hits[k] = 1
+            attached += 1
+    print(f"    {attached} small areas attached to the hex at their centre")
 
     # --- density: city people on footprints, the rest spread over the region's other hexes ---------------
     people = [0.0] * grid.size
@@ -124,8 +142,8 @@ def build() -> None:
         "ramp": ["#1b1035", "#4b2377", "#9a3b8a", "#e0645e", "#f9b24a", "#fff3a8"], "higher_is": "neutral",
         "source": "abs_census",
         "description": "Residents per km² (2021 Census). Each city's people are spread over its urban hexes; the rest of "
-        "each SA4 region's people over its other hexes.",
-        "description_zh": "每平方公里居民數（2021 年人口普查）。城市人口分配到其都市格，其餘 SA4 區域人口平均分配到區域內其他格。",
+        "each SA2 area's people over its other hexes.",
+        "description_zh": "每平方公里居民數（2021 年人口普查）。城市人口分配到其都市格，其餘 SA2 地區人口平均分配到區域內其他格。",
         "values": density,
     }]
     for key, (_fn, lid, meta) in METRICS.items():
