@@ -4,6 +4,7 @@ Read this first. One line per page. Maintained by agents: see [CLAUDE.md](CLAUDE
 [log.md](log.md) for history.
 
 ## Start here
+- [how-to-play.md](how-to-play.md): the guided tour, map controls and the Founders rules (EN + 繁中).
 - [overview.md](overview.md): what auciv is, what changes from usaciv, current status.
 - [open-questions.md](open-questions.md): undecided items with the best current answer.
 

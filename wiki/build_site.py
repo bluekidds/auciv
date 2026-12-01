@@ -17,7 +17,7 @@ WIKI = Path(__file__).resolve().parent
 OUT = WIKI.parent / "web" / "wiki" / "pages.json"
 SKIP = {"CLAUDE.md", "AGENTS.md", "README.md"}  # agent-facing files; the schema is shown via index
 SECTIONS = [  # (folder or file, section key) in sidebar order
-    ("overview.md", "start"), ("open-questions.md", "start"), ("index.md", "start"),
+    ("how-to-play.md", "start"), ("overview.md", "start"), ("open-questions.md", "start"), ("index.md", "start"),
     ("decisions", "decisions"), ("architecture", "architecture"), ("concepts", "concepts"),
     ("sources", "sources"), ("log.md", "history"), ("raw", "raw"),
 ]
