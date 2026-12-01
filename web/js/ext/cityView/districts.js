@@ -143,11 +143,11 @@ function districtCard(d, row, ddata, mil) {
         mc.installation_count > Math.min(5, names.length) ? `<small>${tx(`+${mc.installation_count - Math.min(5, names.length)} more`)}</small>` : ""}</p>` : ""}
     </div>`;
   }
-  const caveat = c.caveat ? `<p class="cv-dc-cav">${esc(c.caveat)}</p>` : "";
+  const caveat = c.caveat ? `<p class="cv-dc-cav">${esc(dataName(c, "caveat"))}</p>` : "";
   const title = d.militaryOnly ? `${esc(d.name)} · ${esc(d.tierLabel)}` : d.military ? `${esc(d.name)} · ${esc(d.tierLabel)}` : esc(d.name);
-  return `<div class="cv-dc" style="--dc:${esc(d.color)}" title="${esc(c.description || "")}${esc(supTip)}">
+  return `<div class="cv-dc" style="--dc:${esc(d.color)}" title="${esc(dataName(c, "description") || "")}${esc(supTip)}">
     <div class="cv-dc-h"><span class="cv-dc-hex">${icon(d.icon, d.emoji, { size: 18 })}</span>
-      <div class="cv-dc-t"><b>${title}</b><small>${esc(c.description || "")}</small></div>
+      <div class="cv-dc-t"><b>${title}</b><small>${esc(dataName(c, "description") || "")}</small></div>
       ${d.lq != null ? lqTag(d.lq, lb, `Location quotient: the metro's share of jobs in these industries is ${d.lq.toFixed(2)}× the national share.${supTip}`) : ""}</div>
     ${facts.length ? `<div class="cv-dc-f">${facts.join("")}</div>` : ""}
     ${spec}${milHtml}${caveat}
